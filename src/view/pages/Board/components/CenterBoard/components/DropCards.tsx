@@ -1,9 +1,10 @@
 import { useDrop } from 'react-dnd'
-import { Card } from '../../../../../../app/entities/Card'
+import { Card, CardColor } from '../../../../../../app/entities/Card'
+import { Player } from '../../../../../../app/entities/Player'
 import { memo } from 'react'
 import { CardButton } from '../../../../../components/CardButton'
 
-export const colorVariants = {
+export const colorVariants: Record<CardColor, string> = {
   blue: 'from-blue-700',
   yellow: 'from-violet-700',
   green: 'from-green-700',
@@ -13,9 +14,9 @@ export const colorVariants = {
 }
 
 type DropCardsProps = {
-  player: 'top' | 'bottom'
-  onDrop: (item: { card: Card; player: 'top' | 'bottom' }) => void
-  isAllowDrop(item: { player: 'top' | 'bottom' }): boolean
+  player: Player
+  onDrop: (item: { card: Card; player: Player }) => void
+  isAllowDrop(item: { player: Player }): boolean
   cards: Card[]
 }
 
@@ -36,7 +37,9 @@ export const DropCards = memo(function DropCards({ cards, player, onDrop, isAllo
 
   return (
     <div
-      ref={drop}
+      ref={(node) => {
+        drop(node)
+      }}
       data-active={isActive}
       data-candrop={canDrop}
       data-player={player}

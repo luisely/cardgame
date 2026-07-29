@@ -1,9 +1,10 @@
 import { Card } from './Card'
+import { Player } from './Player'
 
-export type Stones = {
+export type Stone = {
   id: string
   totalCardsStone: number
-  winner: string | null
+  winner: Player | 'tie' | null
   top: {
     cards: Card[]
     points: number

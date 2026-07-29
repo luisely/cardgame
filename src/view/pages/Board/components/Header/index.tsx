@@ -1,24 +1,30 @@
-import { useEffect } from 'react'
 import { FaCircleQuestion } from 'react-icons/fa6'
 import { useBoard } from '../BoardContext/useBoard'
 
 export function Header() {
-  const { deck, turnPlayer, handleWinner, winner, openRulesModal } = useBoard()
-
-  useEffect(() => {
-    handleWinner()
-  }, [handleWinner])
+  const { deck, turnPlayer, winner, openRulesModal, startNewGame } = useBoard()
 
   return (
-    <div className="after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-gradient-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
+    <div className="after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
       <div className="flex h-10 justify-between items-center w-full">
-        <div className="w-1/3 flex items-center">
+        <div className="w-1/3 flex items-center gap-1">
           <button
             className="text-lg font-medium px-2 hover:text-emerald-500 transition-colors"
             onClick={openRulesModal}
+            aria-label="Regras do jogo"
           >
             <FaCircleQuestion className="h-5 w-5" />
           </button>
+
+          {winner && (
+            <button
+              type="button"
+              className="text-xs md:text-sm font-medium px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 transition-colors"
+              onClick={startNewGame}
+            >
+              Novo jogo
+            </button>
+          )}
         </div>
 
         <div className="text-lg flex text-orange-500 justify-center w-2/3 font-medium text-center">

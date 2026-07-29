@@ -1,7 +1,7 @@
-import { colorVariants } from '../../view/pages/Board/components/CenterBoard/components/DropCards'
+export type CardColor = 'red' | 'blue' | 'zinc' | 'yellow' | 'green' | 'orange'
 
 export type Card = {
   id: string
   cardValue: number
-  color: keyof typeof colorVariants
+  color: CardColor
 }

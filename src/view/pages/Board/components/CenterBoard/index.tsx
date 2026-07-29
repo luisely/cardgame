@@ -3,7 +3,7 @@ import { useBoard } from '../BoardContext/useBoard'
 import { DropCards } from './components/DropCards'
 
 export function CenterBoard() {
-  const { handleChangeStone, stones, handlePlaceCardOnStone, isAllowDrop } = useBoard()
+  const { stones, handlePlaceCardOnStone, isAllowDrop } = useBoard()
 
   return (
     <div className="flex flex-col justify-center h-full px-1">
@@ -17,17 +17,13 @@ export function CenterBoard() {
               cards={stone.top.cards}
             />
 
-            <div>
-              <button
-                data-winner={!!stone.winner}
-                type="button"
-                className="stones data-[winner=true]:opacity-50"
-                onClick={() => handleChangeStone(index)}
-              >
-                <span className="tracking-tight md:tracking-normal font-jetBrains italic">
-                  {stone.winner ? stone.winner.toUpperCase() + ' WIN' : 'STONE ' + stone.id}
-                </span>
-              </button>
+            <div
+              data-winner={!!stone.winner}
+              className="stones data-[winner=true]:opacity-50 flex items-center justify-center"
+            >
+              <span className="tracking-tight md:tracking-normal font-jetBrains italic">
+                {stone.winner ? stone.winner.toUpperCase() + ' WIN' : 'STONE ' + stone.id}
+              </span>
             </div>
 
             <DropCards

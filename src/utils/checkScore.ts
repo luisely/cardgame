@@ -33,7 +33,7 @@ export const checkScore = (cardsOnBoard: Card[]): number => {
   let totalPoints = 0
   const cardsOrdered = cardsOnBoard.slice().sort((a, b) => a.cardValue - b.cardValue)
 
-  totalPoints += isSequence(cardsOrdered) | hasSameColors(cardsOrdered) | threeOfKind(cardsOrdered)
+  totalPoints += isSequence(cardsOrdered) + hasSameColors(cardsOrdered) + threeOfKind(cardsOrdered)
 
   return totalPoints
 }

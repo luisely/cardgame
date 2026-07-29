@@ -1,11 +1,12 @@
 import { ComponentProps, memo } from 'react'
-import { Card } from '../../app/entities/Card'
+import { Card, CardColor } from '../../app/entities/Card'
+import { Player } from '../../app/entities/Player'
 import { useDrag } from 'react-dnd'
 import { twMerge } from 'tailwind-merge'
 
 import diamond from '../assets/diamond.svg'
 
-const colorVariants = {
+const colorVariants: Record<CardColor, string> = {
   blue: 'bg-blue-700',
   yellow: 'bg-violet-700',
   green: 'bg-green-700',
@@ -17,7 +18,7 @@ const colorVariants = {
 type CardButtonProps = ComponentProps<'button'> & {
   card: Card
   isDisabled: boolean
-  player: 'top' | 'bottom'
+  player: Player
   canDrag?: boolean
   className?: string
   dropClassName?: string
@@ -36,19 +37,21 @@ export const CardButton = memo(function CardButton({
     () => ({
       type: player,
       item: { card, player },
-      canDrag,
+      canDrag: canDrag ?? !isDisabled,
       collect: (monitor) => ({
         isDragging: monitor.isDragging(),
         handlerId: monitor.getHandlerId(),
       }),
     }),
-    [card, player],
+    [card, player, canDrag, isDisabled],
   )
 
   return (
     <button
       {...props}
-      ref={drag}
+      ref={(node) => {
+        drag(node)
+      }}
       data-testid={`card`}
       data-d={isDragging}
       type="button"

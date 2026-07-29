@@ -17,7 +17,7 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
           <button className="absolute right-6 top-6 text-zinc-400 hover:text-zinc-200" onClick={onClose}>
             <Cross2Icon className="w-6 h-6" aria-label="Fechar" />
           </button>
-          <Dialog.Title className="text-4xl leading-tight font-semibold text-orange-500 font-card-sides text-center after:content-[''] after:w-full after:h-1 after:block after:my-2 after:bg-gradient-to-r after:from-zinc-900 after:via-green-500 after:to-zinc-900 after:m-auto">
+          <Dialog.Title className="text-4xl leading-tight font-semibold text-orange-500 font-card-sides text-center after:content-[''] after:w-full after:h-1 after:block after:my-2 after:bg-linear-to-r after:from-zinc-900 after:via-green-500 after:to-zinc-900 after:m-auto">
             {title}
           </Dialog.Title>
           {children}

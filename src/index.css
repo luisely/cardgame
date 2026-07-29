@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@config '../tailwind.config.js';
 
 /* width */
 ::-webkit-scrollbar {
@@ -27,7 +26,7 @@
 .stones {
   @apply
   mt-1 w-full
-  bg-gradient-to-tr from-zinc-900 to-zinc-800
+  bg-linear-to-tr from-zinc-900 to-zinc-800
   border-b border-b-gray-600
   rounded
   p-1 text-sm
@@ -38,7 +37,7 @@
   @apply
   italic flex items-center gap-2
   tracking-widest
-  bg-gradient-to-tr from-teal-900 to-zinc-800
+  bg-linear-to-tr from-teal-900 to-zinc-800
   border border-zinc-700
   rounded-md text-sm md:py-2 md:text-xl md:w-full
   transition-all ease-in-out hover:border-emerald-700 focus:border-emerald-700 duration-300 hover:text-orange-500;
