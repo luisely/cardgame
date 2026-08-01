@@ -1,0 +1,107 @@
+import { Fragment, useState } from 'react'
+import { FaCircleQuestion } from 'react-icons/fa6'
+import type { PlayerView } from '@shared/protocol'
+import type { Player } from '@shared/player'
+import { CardsPlayer } from '../Board/components/CardsPlayer'
+import { DropCards } from '../Board/components/CenterBoard/components/DropCards'
+import { FaceDownCards } from '../../components/FaceDownCards'
+import { RulesModal } from '../../components/RulesModal'
+import { ConfettiComp } from '../../components/ConfettiComp'
+
+const other = (seat: Player): Player => (seat === 'top' ? 'bottom' : 'top')
+
+function stoneLabel(winner: PlayerView['stones'][number]['winner'], me: Player): string {
+  if (!winner) return ''
+  if (winner === 'tie') return 'EMPATE'
+  return winner === me ? 'VOCÊ' : 'OPONENTE'
+}
+
+type Props = {
+  view: PlayerView
+  onPlace: (stoneIndex: number, cardId: string) => void
+}
+
+/**
+ * The board is always drawn from the current player's perspective: your seat is
+ * rendered at the bottom and the opponent at the top, regardless of which seat
+ * (top/bottom) you actually hold. Only presentation is mirrored — stone.top /
+ * stone.bottom keep their authoritative seat meaning.
+ */
+export function GameBoard({ view, onPlace }: Props) {
+  const [isRulesOpen, setIsRulesOpen] = useState(false)
+  const me = view.mySeat
+  const opp = other(me)
+  const myTurn = view.phase === 'playing' && view.turn === me && !view.winner
+  const iWon = view.winner === me
+
+  return (
+    <div className="flex flex-col items-center justify-center h-full bg-zinc-800">
+      <div className="flex flex-col text-white w-full h-full max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl">
+        <div className="flex h-10 justify-between items-center px-2">
+          <button
+            type="button"
+            onClick={() => setIsRulesOpen(true)}
+            aria-label="Regras do jogo"
+            className="hover:text-emerald-500 transition-colors"
+          >
+            <FaCircleQuestion className="h-5 w-5" />
+          </button>
+          <span className="text-lg text-orange-500 font-medium">
+            {view.winner
+              ? `${view.winner === me ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU'}`
+              : myTurn
+                ? 'SUA VEZ'
+                : 'VEZ DO OPONENTE'}
+          </span>
+          <span className="text-sm md:text-base">Baralho: {view.deckCount}</span>
+        </div>
+
+        <div className="flex flex-col h-full">
+          {/* opponent hand — visual top, hidden */}
+          <div className="flex items-center justify-center gap-1 h-24 md:h-32 w-full">
+            <FaceDownCards count={view.opponentHandCount} />
+          </div>
+
+          <div className="flex-1 flex flex-col justify-center px-1">
+            <div
+              className="grid grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] grid-flow-col gap-x-1"
+              style={{ gridTemplateColumns: `repeat(${view.stones.length}, minmax(0, 1fr))` }}
+            >
+              {view.stones.map((stone, index) => (
+                <Fragment key={stone.id}>
+                  {/* opponent side — visual top, face-up placed cards, not droppable by me */}
+                  <DropCards player={opp} cards={stone[opp].cards} onDrop={() => {}} isAllowDrop={() => false} />
+
+                  <div
+                    data-winner={!!stone.winner}
+                    className="stones data-[winner=true]:opacity-50 flex items-center justify-center"
+                  >
+                    <span className="tracking-tight md:tracking-normal italic">
+                      {stone.winner ? stoneLabel(stone.winner, me) : 'PEDRA ' + stone.id}
+                    </span>
+                  </div>
+
+                  {/* my side — visual bottom, droppable on my turn */}
+                  <DropCards
+                    player={me}
+                    cards={stone[me].cards}
+                    onDrop={(item) => onPlace(index, item.card.id)}
+                    isAllowDrop={() => myTurn && stone[me].cards.length < 3}
+                  />
+                </Fragment>
+              ))}
+            </div>
+          </div>
+
+          {/* my hand — visual bottom, draggable only on my turn */}
+          <div className="flex items-center justify-center gap-1 h-24 md:h-32 w-full">
+            <CardsPlayer data={view.myHand} isDisabled={!myTurn} player={me} />
+          </div>
+        </div>
+      </div>
+
+      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
+      <ConfettiComp message={view.winner ? (iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU') : ''} celebrate={iWon} />
+    </div>
+  )
+}

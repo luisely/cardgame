@@ -1,0 +1,26 @@
+# Local dev for the Cloudflare Worker (game server).
+#
+# Only needed on hosts whose glibc is too old for `workerd` (< 2.32).
+# If `pnpm dev:worker` works natively on your machine, you don't need this.
+#
+#   docker compose up worker
+#
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile.dev
+    # Bound to loopback so the dev server is not exposed to the local network.
+    # To test from another device (e.g. a phone), change to "8787:8787".
+    ports:
+      - '127.0.0.1:8787:8787'
+    volumes:
+      # Source-only mounts give hot reload while node_modules stays container-owned.
+      - ./apps/worker/src:/app/apps/worker/src:ro
+      - ./packages/shared/src:/app/packages/shared/src:ro
+      - ./apps/worker/wrangler.jsonc:/app/apps/worker/wrangler.jsonc:ro
+      # Persists Durable Object state between restarts.
+      - worker-state:/app/apps/worker/.wrangler
+
+volumes:
+  worker-state:
