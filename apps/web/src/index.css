@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+@config '../tailwind.config.js';
+
+/* Single typeface for the whole app; individual components no longer set it. */
+body {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * Tailwind 4 dropped the v3 preflight rule that gave buttons `cursor: pointer`, so
+ * they fall back to the browser default. Put it back.
+ *
+ * It lives in `base` on purpose: utilities win over base regardless of specificity,
+ * so components that need another cursor (a draggable card uses `cursor-grab`, a
+ * disabled control uses `cursor-not-allowed`) keep overriding this.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* width */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 5px;
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+
+.stones {
+  @apply
+  mt-1 w-full
+  bg-linear-to-tr from-zinc-900 to-zinc-800
+  border-b border-b-gray-600
+  rounded
+  p-1 text-sm
+  transition-all ease-in-out hover:text-emerald-600 hover:border-emerald-700 focus:border-emerald-700 focus:text-emerald-600 duration-300;
+}
+
+.btn-buy {
+  @apply
+  italic flex items-center gap-2
+  tracking-widest
+  bg-linear-to-tr from-teal-900 to-zinc-800
+  border border-zinc-700
+  rounded-md text-sm md:py-2 md:text-xl md:w-full
+  transition-all ease-in-out hover:border-emerald-700 focus:border-emerald-700 duration-300 hover:text-orange-500;
+}
+
+.btn-rules {
+  @apply tracking-wide
+  h-10 w-10 md:w-full
+  bg-green-600
+  rounded-md md:text-xl text-xs
+  transition-all ease-in-out hover:bg-green-700 focus:border-emerald-700 duration-300 hover:tracking-widest;
+}
+
+.fixed-center{
+  @apply fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2
+}
+
+/*
+ * Hides the scrollbar of a scrollable area without disabling scrolling: wheel, touch,
+ * keyboard and programmatic scrolling all keep working. Needs three declarations
+ * because each engine exposes the bar differently.
+ */
+.no-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  /* More specific than the global ::-webkit-scrollbar rule above, so this wins. */
+  display: none; /* Chrome, Safari */
+}

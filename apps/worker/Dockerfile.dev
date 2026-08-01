@@ -1,0 +1,31 @@
+# Dev-only image for running `wrangler dev` locally.
+#
+# Why this exists: the Cloudflare Workers runtime (`workerd`) requires glibc >= 2.32.
+# On older hosts (e.g. Ubuntu 20.04, glibc 2.31) it fails to start with
+# "version `GLIBC_2.32' not found". Debian bookworm ships glibc 2.36, so the same
+# workerd binary runs fine here.
+FROM node:24-bookworm
+
+RUN corepack enable
+
+WORKDIR /app
+
+# Copy manifests first so dependency install is cached independently of source changes.
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+
+# Install only the worker and what it depends on (skips the React/Vite toolchain).
+RUN pnpm install --frozen-lockfile --filter @cardgame/worker...
+
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/worker apps/worker
+
+WORKDIR /app/apps/worker
+
+EXPOSE 8787
+
+# --ip 0.0.0.0 is required for the port to be reachable from outside the container.
+CMD ["pnpm", "exec", "wrangler", "dev", "--ip", "0.0.0.0", "--port", "8787"]

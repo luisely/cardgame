@@ -1,0 +1,42 @@
+import { useState } from 'react'
+import { roomUrl } from '../../../mp/room'
+
+export function WaitingScreen({ roomId }: { roomId: string }) {
+  const [copied, setCopied] = useState(false)
+  const link = roomUrl(roomId)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-6">
+      <div className="w-full max-w-lg flex flex-col gap-4 text-center">
+        <h1 className="text-2xl text-orange-500 font-semibold">Aguardando oponente…</h1>
+        <p className="text-zinc-300">Compartilhe este link para o seu adversário entrar:</p>
+        <div className="flex gap-2">
+          <input
+            readOnly
+            value={link}
+            className="flex-1 px-3 py-2 rounded-md bg-zinc-900 border border-zinc-600 text-sm outline-hidden"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button
+            type="button"
+            onClick={copy}
+            className="px-4 py-2 rounded-md bg-emerald-700 hover:bg-emerald-600 transition-colors"
+          >
+            {copied ? 'Copiado!' : 'Copiar'}
+          </button>
+        </div>
+        <p className="text-xs text-zinc-500">O jogo começa automaticamente quando os dois estiverem na sala.</p>
+      </div>
+    </div>
+  )
+}

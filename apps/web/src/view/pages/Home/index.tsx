@@ -1,0 +1,125 @@
+import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
+import { useState } from 'react'
+import { FaCircleQuestion } from 'react-icons/fa6'
+import { createRoomId, extractRoomId, goToRoom } from '../../../mp/room'
+import { GameLogo } from '../../components/GameLogo'
+import { RulesModal } from '../../components/RulesModal'
+
+/** Room codes are hex ids, but hand-typed room names are accepted too. */
+const ROOM_CODE = /^[a-zA-Z0-9_-]{4,}$/
+
+export function Home() {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [isRulesOpen, setIsRulesOpen] = useState(false)
+
+  const createRoom = () => goToRoom(createRoomId())
+
+  const joinRoom = (event: React.FormEvent) => {
+    event.preventDefault()
+    const id = extractRoomId(code)
+    if (!ROOM_CODE.test(id)) {
+      setError('Não reconheci esse código. Cole o link completo do convite ou só o código da sala.')
+      return
+    }
+    setError('')
+    goToRoom(id)
+  }
+
+  const playLocal = () => {
+    const url = new URL(window.location.href)
+    url.search = '?local=1'
+    window.location.assign(url.toString())
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
+      <main className="w-full max-w-md flex flex-col items-center gap-7 animate-contentShow">
+        <GameLogo className="w-44 md:w-52 drop-shadow-2xl animate-slideDownAndFade" />
+
+        <header className="text-center">
+          <h1 className="text-4xl md:text-5xl font-semibold tracking-wide text-orange-500 after:content-[''] after:block after:w-full after:h-1 after:my-3 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
+            Card Game
+          </h1>
+          <p className="text-sm md:text-base text-zinc-400">
+            Conquiste <b className="text-emerald-400">{STONES_TO_WIN} pedras</b> ou{' '}
+            <b className="text-emerald-400">{ADJACENT_STONES_TO_WIN} vizinhas</b> para ganhar.
+          </p>
+        </header>
+
+        <section className="w-full flex flex-col gap-5 rounded-xl border border-zinc-700 bg-linear-to-b from-zinc-900 to-zinc-800/40 p-5 md:p-6 shadow-2xl">
+          <button
+            type="button"
+            onClick={createRoom}
+            className="w-full py-3 rounded-md bg-emerald-700 text-lg font-medium tracking-wide transition-all duration-300 hover:bg-emerald-600 hover:tracking-wider focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          >
+            Criar sala online
+          </button>
+
+          <div className="flex items-center gap-3 text-xs text-zinc-500">
+            <span className="h-px flex-1 bg-zinc-700" />
+            ou entre em uma sala
+            <span className="h-px flex-1 bg-zinc-700" />
+          </div>
+
+          <form onSubmit={joinRoom} className="flex flex-col gap-2" noValidate>
+            <label htmlFor="room-code" className="text-sm text-zinc-300">
+              Link do convite ou código
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="room-code"
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value)
+                  if (error) setError('')
+                }}
+                placeholder="cole aqui"
+                autoComplete="off"
+                spellCheck={false}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'room-code-error' : undefined}
+                className="flex-1 min-w-0 px-3 py-2 rounded-md bg-zinc-950/60 border border-zinc-600 text-sm tracking-wider transition-colors outline-hidden placeholder:text-zinc-600 focus:border-emerald-600 aria-invalid:border-red-600"
+              />
+              <button
+                type="submit"
+                disabled={!code.trim()}
+                className="px-4 py-2 rounded-md bg-zinc-700 transition-colors hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+              >
+                Entrar
+              </button>
+            </div>
+            {error && (
+              <p id="room-code-error" role="alert" className="text-xs text-red-400">
+                {error}
+              </p>
+            )}
+          </form>
+        </section>
+
+        <footer className="flex items-center gap-4 text-sm text-zinc-400">
+          <button
+            type="button"
+            onClick={playLocal}
+            className="transition-colors hover:text-zinc-200 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          >
+            Jogar local
+          </button>
+          <span aria-hidden className="text-zinc-600">
+            ·
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsRulesOpen(true)}
+            className="flex items-center gap-1.5 transition-colors hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+          >
+            <FaCircleQuestion className="h-4 w-4" />
+            Como jogar
+          </button>
+        </footer>
+      </main>
+
+      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
+    </div>
+  )
+}
