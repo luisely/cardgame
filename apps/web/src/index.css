@@ -74,3 +74,18 @@ body {
 .fixed-center{
   @apply fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2
 }
+
+/*
+ * Hides the scrollbar of a scrollable area without disabling scrolling: wheel, touch,
+ * keyboard and programmatic scrolling all keep working. Needs three declarations
+ * because each engine exposes the bar differently.
+ */
+.no-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  /* More specific than the global ::-webkit-scrollbar rule above, so this wins. */
+  display: none; /* Chrome, Safari */
+}

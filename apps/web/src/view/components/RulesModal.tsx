@@ -1,10 +1,11 @@
-import { memo } from 'react'
 import type { Card } from '@shared/card'
 import { COMBO_EXAMPLES, type ComboKey } from '@shared/comboExamples'
-import { STONE_COUNT, CARDS_PER_STONE_SIDE } from '@shared/createStones'
-import { STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from '@shared/winCondition'
-import { Modal } from './Modal'
+import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
+import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
+import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
+import { memo } from 'react'
 import { CardFace } from './CardFace'
+import { Modal } from './Modal'
 
 type RulesModalProps = {
   open: boolean
@@ -18,6 +19,16 @@ const COMBO_LABELS: Record<ComboKey, string> = {
   sameColor: 'Mesma cor',
   sum: 'Soma',
 }
+
+/** Every figure comes from the shared rules, so the panel cannot drift from the game. */
+const FACTS: Array<{ value: string; label: string }> = [
+  { value: String(deck.length), label: 'cartas no baralho' },
+  { value: String(DECK_COLORS.length), label: 'cores diferentes' },
+  { value: `${CARD_VALUES[0]}–${CARD_VALUES[CARD_VALUES.length - 1]}`, label: 'valores por cor' },
+  { value: String(HAND_SIZE), label: 'cartas na mão' },
+  { value: String(STONE_COUNT), label: 'pedras em disputa' },
+  { value: String(CARDS_PER_STONE_SIDE), label: 'cartas por lado' },
+]
 
 function ComboExample({ cards }: { cards: Card[] }) {
   return (
@@ -78,6 +89,26 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
               Empate nos pontos? A pedra vai para <b className="text-white">quem completou primeiro</b>.
             </p>
           </section>
+
+          <section className="flex flex-col gap-3">
+            <SectionTitle>O baralho</SectionTitle>
+            <dl className="grid grid-cols-2 gap-2">
+              {FACTS.map((fact) => (
+                // Term before description keeps the list valid; column-reverse puts the
+                // number on top without reading the label twice to a screen reader.
+                <div
+                  key={fact.label}
+                  className="flex flex-col-reverse rounded-md border border-zinc-800 bg-zinc-950/40 px-3 py-2"
+                >
+                  <dt className="text-xs text-zinc-400">{fact.label}</dt>
+                  <dd className="text-xl font-semibold text-emerald-400">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-zinc-500">
+              Cada carta é única: uma cor nunca repete um valor, então uma trinca é sempre de cores diferentes.
+            </p>
+          </section>
         </div>
 
         <section className="flex flex-col gap-3">
@@ -91,9 +122,6 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
                 <span className="w-5 shrink-0 text-center text-sm text-zinc-500">{index + 1}</span>
                 <ComboExample cards={combo.cards} />
                 <span className="flex-1 min-w-0 text-sm md:text-base text-white/90">{COMBO_LABELS[combo.key]}</span>
-                <span className={`shrink-0 text-sm font-medium ${combo.bonus ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                  {combo.bonus ? `+${combo.bonus}` : 'sem bônus'}
-                </span>
               </li>
             ))}
           </ol>

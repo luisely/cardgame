@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useMemo, useState } from 'react'
 import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { Stone } from '@shared/stone'
-import { deck } from '@shared/deck'
+import { deck, HAND_SIZE } from '@shared/deck'
 import { findWinner } from '@shared/winCondition'
 import { useStone } from './useStone'
 
@@ -48,10 +48,10 @@ function dealGame(): GameState {
   const shuffled = _.shuffle(deck)
   return {
     players: {
-      top: shuffled.slice(0, 6).sort(byCardValue),
-      bottom: shuffled.slice(6, 12).sort(byCardValue),
+      top: shuffled.slice(0, HAND_SIZE).sort(byCardValue),
+      bottom: shuffled.slice(HAND_SIZE, HAND_SIZE * 2).sort(byCardValue),
     },
-    deck: shuffled.slice(12),
+    deck: shuffled.slice(HAND_SIZE * 2),
   }
 }
 

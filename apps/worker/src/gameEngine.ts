@@ -1,7 +1,7 @@
 import { Card } from '@shared/card'
 import { Stone } from '@shared/stone'
 import { GamePhase, PlayerView, Seat } from '@shared/protocol'
-import { deck as fullDeck } from '@shared/deck'
+import { deck as fullDeck, HAND_SIZE } from '@shared/deck'
 import { createStones } from '@shared/createStones'
 import { reducer } from '@shared/stoneReducer'
 import { findWinner } from '@shared/winCondition'
@@ -90,10 +90,10 @@ export class GameEngine {
   private deal() {
     const shuffled = this.shuffle(fullDeck)
     this.hands = {
-      top: shuffled.slice(0, 6).sort(byCardValue),
-      bottom: shuffled.slice(6, 12).sort(byCardValue),
+      top: shuffled.slice(0, HAND_SIZE).sort(byCardValue),
+      bottom: shuffled.slice(HAND_SIZE, HAND_SIZE * 2).sort(byCardValue),
     }
-    this.deck = shuffled.slice(12)
+    this.deck = shuffled.slice(HAND_SIZE * 2)
     this.stones = createStones()
     this.turn = 'top'
     this.phase = 'playing'

@@ -71,8 +71,9 @@ export const DropCards = memo(function DropCards({
             canDrag={false}
             // Phones: one card per column, so it can be large. From md up three sit side by
             // side, so each must fit in (container - padding - gaps) / 7 divided by three.
-            className="w-10 h-14 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19"
-            dropClassName="text-lg md:text-sm lg:text-lg xl:text-2xl"
+            // Each step is sized for the *start* of its range, which is its tightest point.
+            className="w-10 h-14 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19 2xl:w-16 2xl:h-22 min-[1800px]:w-18 min-[1800px]:h-24"
+            dropClassName="text-lg md:text-sm lg:text-lg xl:text-2xl 2xl:text-3xl"
           />
         ))}
       </div>

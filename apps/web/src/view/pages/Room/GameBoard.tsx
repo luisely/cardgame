@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { FaCircleQuestion, FaHand, FaLayerGroup } from 'react-icons/fa6'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
@@ -18,7 +18,11 @@ function stoneLabel(winner: PlayerView['stones'][number]['winner'], me: Player):
 type Props = {
   view: PlayerView
   onPlace: (stoneIndex: number, cardId: string) => void
+  onRematch: () => void
 }
+
+/** Grace period before offering a rematch, so the result can land first. */
+const REMATCH_DELAY_MS = 5000
 
 /**
  * The board is always drawn from the current player's perspective: your seat is
@@ -26,26 +30,54 @@ type Props = {
  * (top/bottom) you actually hold. Only presentation is mirrored — stone.top /
  * stone.bottom keep their authoritative seat meaning.
  */
-export function GameBoard({ view, onPlace }: Props) {
+export function GameBoard({ view, onPlace, onRematch }: Props) {
   const [isRulesOpen, setIsRulesOpen] = useState(false)
+  const [canRematch, setCanRematch] = useState(false)
   const me = view.mySeat
   const opp = other(me)
   const myTurn = view.phase === 'playing' && view.turn === me && !view.winner
   const iWon = view.winner === me
 
+  // Offer the rematch only after the result has had a moment to sink in. Keyed on the
+  // winner so a new match hides the button again.
+  useEffect(() => {
+    if (!view.winner) {
+      setCanRematch(false)
+      return
+    }
+    const timeoutId = window.setTimeout(() => setCanRematch(true), REMATCH_DELAY_MS)
+    return () => window.clearTimeout(timeoutId)
+  }, [view.winner])
+
   return (
     <div className="flex flex-col items-center justify-center h-full bg-zinc-800">
-      <div className="flex flex-col text-white w-full h-full max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl">
-        <div className="flex h-10 justify-between items-center px-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setIsRulesOpen(true)}
-            aria-label="Regras do jogo"
-            className="shrink-0 hover:text-emerald-500 transition-colors"
-          >
-            <FaCircleQuestion className="h-5 w-5" />
-          </button>
-          <span className="text-sm md:text-lg text-orange-500 font-medium text-center">
+      {/* Capped rather than fully fluid so ultrawide screens don't stretch the board into
+          near-empty columns; px-6 keeps it off the edges at the 2xl breakpoint itself. */}
+      <div className="flex flex-col text-white w-full h-full max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1800px] 2xl:px-6">
+        <div className="flex h-10 md:h-12 2xl:h-14 justify-between items-center px-2 gap-2">
+          <span className="shrink-0 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsRulesOpen(true)}
+              aria-label="Regras do jogo"
+              className="hover:text-emerald-500 transition-colors"
+            >
+              <FaCircleQuestion className="h-5 w-5 2xl:h-7 2xl:w-7" />
+            </button>
+
+            {canRematch && (
+              <button
+                type="button"
+                onClick={onRematch}
+                disabled={!view.opponentConnected}
+                title={view.opponentConnected ? undefined : 'Aguardando o oponente reconectar'}
+                className="animate-slideDownAndFade text-xs md:text-sm 2xl:text-base font-medium px-2 py-1 rounded-md bg-emerald-700 transition-colors hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+              >
+                Nova partida
+              </button>
+            )}
+          </span>
+          <span className="text-sm md:text-lg xl:text-xl 2xl:text-2xl text-orange-500 font-medium text-center">
             {view.winner
               ? `${view.winner === me ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU'}`
               : myTurn
@@ -54,14 +86,14 @@ export function GameBoard({ view, onPlace }: Props) {
           </span>
           {/* Icons rather than words: the opponent's hand no longer occupies a row, so its
               count lives here next to the deck and both must fit a phone header. */}
-          <span className="shrink-0 flex items-center gap-2 text-sm md:text-base">
-            <span className="flex items-center gap-1" title="Cartas na mão do oponente">
-              <FaHand aria-hidden className="h-3.5 w-3.5 text-zinc-400" />
+          <span className="shrink-0 flex items-center gap-2 2xl:gap-4 text-sm md:text-base xl:text-lg 2xl:text-xl">
+            <span className="flex items-center gap-1 2xl:gap-2" title="Cartas na mão do oponente">
+              <FaHand aria-hidden className="h-3.5 w-3.5 md:h-4 md:w-4 2xl:h-5 2xl:w-5 text-zinc-400" />
               <span className="sr-only">Cartas na mão do oponente:</span>
               {view.opponentHandCount}
             </span>
-            <span className="flex items-center gap-1" title="Cartas no baralho">
-              <FaLayerGroup aria-hidden className="h-3.5 w-3.5 text-zinc-400" />
+            <span className="flex items-center gap-1 2xl:gap-2" title="Cartas no baralho">
+              <FaLayerGroup aria-hidden className="h-3.5 w-3.5 md:h-4 md:w-4 2xl:h-5 2xl:w-5 text-zinc-400" />
               <span className="sr-only">Cartas no baralho:</span>
               {view.deckCount}
             </span>
@@ -72,8 +104,8 @@ export function GameBoard({ view, onPlace }: Props) {
           <div className="flex-1 flex flex-col justify-center px-1">
             <div
               // Tall rows on phones because each side stacks its 3 cards; short rows from md
-              // up where they sit side by side.
-              className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] grid-flow-col gap-x-1"
+              // up where they sit side by side, growing again as the board widens.
+              className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
               style={{ gridTemplateColumns: `repeat(${view.stones.length}, minmax(0, 1fr))` }}
             >
               {view.stones.map((stone, index) => (

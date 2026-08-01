@@ -39,7 +39,7 @@ function RoomFull() {
 }
 
 function RoomScreen({ roomId }: { roomId: string }) {
-  const { view, status, error, placeCard } = useGame()
+  const { view, status, error, placeCard, rematch } = useGame()
 
   if (!view) {
     if (error === 'Sala cheia') return <RoomFull />
@@ -57,7 +57,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
           {error}
         </div>
       )}
-      <GameBoard view={view} onPlace={placeCard} />
+      <GameBoard view={view} onPlace={placeCard} onRematch={rematch} />
     </div>
   )
 }

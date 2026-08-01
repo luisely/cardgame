@@ -21,9 +21,9 @@ export function StoneMarker({ claimedBy, label }: StoneMarkerProps) {
       data-claimed={!!claimedBy}
       className="stones flex items-center justify-center gap-1 data-[claimed=true]:text-emerald-400"
     >
-      {claimedBy === 'up' && <FaChevronUp aria-hidden className="h-2.5 w-2.5 shrink-0" />}
-      <span className="tracking-tight md:tracking-normal italic text-xs md:text-sm">{label}</span>
-      {claimedBy === 'down' && <FaChevronDown aria-hidden className="h-2.5 w-2.5 shrink-0" />}
+      {claimedBy === 'up' && <FaChevronUp aria-hidden className="h-2.5 w-2.5 2xl:h-3 2xl:w-3 shrink-0" />}
+      <span className="tracking-tight md:tracking-normal italic text-xs md:text-sm 2xl:text-base">{label}</span>
+      {claimedBy === 'down' && <FaChevronDown aria-hidden className="h-2.5 w-2.5 2xl:h-3 2xl:w-3 shrink-0" />}
     </div>
   )
 }

@@ -31,8 +31,9 @@ export function Modal({ open, title, onClose, className, children }: ModalProps)
           <Dialog.Title className="shrink-0 text-3xl md:text-4xl leading-tight font-semibold text-orange-500 text-center after:content-[''] after:w-full after:h-1 after:block after:my-2 after:bg-linear-to-r after:from-zinc-900 after:via-green-500 after:to-zinc-900 after:m-auto">
             {title}
           </Dialog.Title>
-          {/* Only the body scrolls, so the title and the close button stay reachable. */}
-          <div className="overflow-y-auto">{children}</div>
+          {/* Only the body scrolls, so the title and the close button stay reachable. The
+              bar itself is hidden; scrolling by wheel, touch and keyboard still works. */}
+          <div className="overflow-y-auto no-scrollbar">{children}</div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
