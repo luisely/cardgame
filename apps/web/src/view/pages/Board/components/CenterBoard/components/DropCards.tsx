@@ -18,9 +18,17 @@ type DropCardsProps = {
   onDrop: (item: { card: Card; player: Player }) => void
   isAllowDrop(item: { player: Player }): boolean
   cards: Card[]
+  /** Dims this side once the opponent has claimed the stone. */
+  hasLostStone?: boolean
 }
 
-export const DropCards = memo(function DropCards({ cards, player, onDrop, isAllowDrop }: DropCardsProps) {
+export const DropCards = memo(function DropCards({
+  cards,
+  player,
+  onDrop,
+  isAllowDrop,
+  hasLostStone = false,
+}: DropCardsProps) {
   const [{ canDrop, isOver }, drop] = useDrop(
     () => ({
       accept: player,
@@ -43,7 +51,10 @@ export const DropCards = memo(function DropCards({ cards, player, onDrop, isAllo
       data-active={isActive}
       data-candrop={canDrop}
       data-player={player}
-      className="flex data-[candrop=true]:bg-zinc-900/30 items-end justify-center data-[player=bottom]:items-start data-[player=bottom]:pt-1 h-full"
+      data-lost={hasLostStone}
+      // Fading the side that lost leaves the winning hand as the only crisp one, which
+      // reads at a glance across the whole board.
+      className="flex data-[candrop=true]:bg-zinc-900/30 items-end justify-center data-[player=bottom]:items-start data-[player=bottom]:pt-1 h-full transition-opacity duration-500 data-[lost=true]:opacity-40"
     >
       {cards.map((card) => (
         <CardButton

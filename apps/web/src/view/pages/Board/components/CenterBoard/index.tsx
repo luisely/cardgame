@@ -1,6 +1,14 @@
 import React from 'react'
 import { useBoard } from '../BoardContext/useBoard'
 import { DropCards } from './components/DropCards'
+import { StoneMarker, type ClaimSide } from '../../../../components/StoneMarker'
+
+/** Hotseat board: seats are absolute, so 'top' is drawn up and 'bottom' down. */
+const claimSideOf = (winner: string | null): ClaimSide => {
+  if (winner === 'top') return 'up'
+  if (winner === 'bottom') return 'down'
+  return null
+}
 
 export function CenterBoard() {
   const { stones, handlePlaceCardOnStone, isAllowDrop } = useBoard()
@@ -18,22 +26,20 @@ export function CenterBoard() {
               isAllowDrop={({ player }) => isAllowDrop(index, player)}
               player="top"
               cards={stone.top.cards}
+              hasLostStone={stone.winner === 'bottom'}
             />
 
-            <div
-              data-winner={!!stone.winner}
-              className="stones data-[winner=true]:opacity-50 flex items-center justify-center"
-            >
-              <span className="tracking-tight md:tracking-normal italic">
-                {stone.winner ? stone.winner.toUpperCase() + ' WIN' : 'STONE ' + stone.id}
-              </span>
-            </div>
+            <StoneMarker
+              claimedBy={claimSideOf(stone.winner)}
+              label={stone.winner ? stone.winner.toUpperCase() : 'PEDRA ' + stone.id}
+            />
 
             <DropCards
               player="bottom"
               onDrop={({ card, player }) => handlePlaceCardOnStone(player, index, card)}
               isAllowDrop={({ player }) => isAllowDrop(index, player)}
               cards={stone.bottom.cards}
+              hasLostStone={stone.winner === 'top'}
             />
           </React.Fragment>
         ))}

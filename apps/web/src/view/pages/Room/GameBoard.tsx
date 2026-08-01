@@ -5,6 +5,7 @@ import type { Player } from '@shared/player'
 import { CardsPlayer } from '../Board/components/CardsPlayer'
 import { DropCards } from '../Board/components/CenterBoard/components/DropCards'
 import { FaceDownCards } from '../../components/FaceDownCards'
+import { StoneMarker } from '../../components/StoneMarker'
 import { RulesModal } from '../../components/RulesModal'
 import { ConfettiComp } from '../../components/ConfettiComp'
 
@@ -69,16 +70,19 @@ export function GameBoard({ view, onPlace }: Props) {
               {view.stones.map((stone, index) => (
                 <Fragment key={stone.id}>
                   {/* opponent side — visual top, face-up placed cards, not droppable by me */}
-                  <DropCards player={opp} cards={stone[opp].cards} onDrop={() => {}} isAllowDrop={() => false} />
+                  <DropCards
+                    player={opp}
+                    cards={stone[opp].cards}
+                    onDrop={() => {}}
+                    isAllowDrop={() => false}
+                    hasLostStone={stone.winner === me}
+                  />
 
-                  <div
-                    data-winner={!!stone.winner}
-                    className="stones data-[winner=true]:opacity-50 flex items-center justify-center"
-                  >
-                    <span className="tracking-tight md:tracking-normal italic">
-                      {stone.winner ? stoneLabel(stone.winner, me) : 'PEDRA ' + stone.id}
-                    </span>
-                  </div>
+                  {/* Drawn from my perspective: my seat is always the lower side. */}
+                  <StoneMarker
+                    claimedBy={stone.winner ? (stone.winner === me ? 'down' : 'up') : null}
+                    label={stone.winner ? stoneLabel(stone.winner, me) : 'PEDRA ' + stone.id}
+                  />
 
                   {/* my side — visual bottom, droppable on my turn */}
                   <DropCards
@@ -86,6 +90,7 @@ export function GameBoard({ view, onPlace }: Props) {
                     cards={stone[me].cards}
                     onDrop={(item) => onPlace(index, item.card.id)}
                     isAllowDrop={() => myTurn && stone[me].cards.length < 3}
+                    hasLostStone={stone.winner === opp}
                   />
                 </Fragment>
               ))}
