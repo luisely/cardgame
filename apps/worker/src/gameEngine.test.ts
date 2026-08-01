@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { GameEngine } from './gameEngine'
 import { Card } from '@shared/card'
-import { Seat } from '@shared/protocol'
+import { STONE_COUNT } from '@shared/createStones'
+import { STONES_TO_WIN } from '@shared/winCondition'
 
 // Deterministic "shuffle" that keeps the deck in its natural order, so deals are predictable:
 // top hand  -> red1..red6
@@ -161,10 +162,9 @@ describe('GameEngine full game', () => {
       moves++
     }
 
-    // eslint-disable-next-line no-console
-    expect(moves).toBe(30) // full board (5 stones x 6 cards) with this deterministic deal
+    // The board fills completely with this deal: 7 stones x 6 cards.
+    expect(moves).toBe(42)
 
-    // winner() must agree with the stone counts
     const stones = engine.viewFor('top').stones
     const counts = stones.reduce(
       (acc, s) => {
@@ -174,12 +174,20 @@ describe('GameEngine full game', () => {
       },
       { top: 0, bottom: 0 },
     )
-    const expectedWinner: '' | Seat = counts.top >= 3 ? 'top' : counts.bottom >= 3 ? 'bottom' : ''
-    expect(engine.winner()).toBe(expectedWinner)
+
+    // Tie-break by completion order means every resolved stone has an owner, so the
+    // counts must account for all stones — no stalemate is reachable.
+    expect(stones.every((s) => s.winner !== null)).toBe(true)
+    expect(counts.top + counts.bottom).toBe(STONE_COUNT)
 
     // this specific deterministic deal resolves in bottom's favour and locks the game
+    expect(counts).toEqual({ top: 3, bottom: 4 })
     expect(engine.winner()).toBe('bottom')
     expect(engine.phase).toBe('finished')
+
+    // bottom won on the 4-stone rule, not on adjacency: its stones are 2, 4, 5 and 7
+    expect(counts.bottom).toBeGreaterThanOrEqual(STONES_TO_WIN)
+    expect(stones.map((s) => s.winner)).toEqual(['top', 'bottom', 'top', 'bottom', 'bottom', 'top', 'bottom'])
 
     // once finished, further moves are rejected (game-over lock)
     const view = engine.viewFor(engine.turn)

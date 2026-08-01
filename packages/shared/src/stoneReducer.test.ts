@@ -54,18 +54,61 @@ describe('stone reducer', () => {
     expect(state[0].winner).toBe('top')
   })
 
-  it('marks a tie when both sides have equal points', () => {
+  it('breaks a points tie in favour of whoever completed the stone first', () => {
     const state = playAll([
       [card(1, 'red'), 'top'],
       [card(3, 'green'), 'top'],
-      [card(9, 'zinc'), 'top'], // no combo, sum 13
+      [card(9, 'zinc'), 'top'], // no combo, sum 13 — top completes first
       [card(2, 'blue'), 'bottom'],
       [card(4, 'green'), 'bottom'],
       [card(7, 'orange'), 'bottom'], // no combo, sum 13
     ])
     expect(state[0].top.points).toBe(13)
     expect(state[0].bottom.points).toBe(13)
-    expect(state[0].winner).toBe('tie')
+    expect(state[0].firstToComplete).toBe('top')
+    expect(state[0].winner).toBe('top')
+  })
+
+  it('gives a tied stone to bottom when bottom completed it first', () => {
+    const state = playAll([
+      [card(2, 'blue'), 'bottom'],
+      [card(4, 'green'), 'bottom'],
+      [card(7, 'orange'), 'bottom'], // bottom completes first, sum 13
+      [card(1, 'red'), 'top'],
+      [card(3, 'green'), 'top'],
+      [card(9, 'zinc'), 'top'], // sum 13
+    ])
+    expect(state[0].top.points).toBe(13)
+    expect(state[0].bottom.points).toBe(13)
+    expect(state[0].firstToComplete).toBe('bottom')
+    expect(state[0].winner).toBe('bottom')
+  })
+
+  it('tracks who completed first even when points decide the stone', () => {
+    const state = playAll([
+      [card(1, 'blue'), 'bottom'],
+      [card(1, 'green'), 'bottom'],
+      [card(1, 'zinc'), 'bottom'], // bottom fills first: three of a kind, 403
+      [card(1, 'red'), 'top'],
+      [card(2, 'red'), 'top'],
+      [card(3, 'red'), 'top'], // top fills second but scores 506
+    ])
+    expect(state[0].firstToComplete).toBe('bottom')
+    // points still take precedence over the completion order
+    expect(state[0].winner).toBe('top')
+  })
+
+  it('never leaves a resolved stone without an owner', () => {
+    const state = playAll([
+      [card(1, 'red'), 'top'],
+      [card(3, 'green'), 'top'],
+      [card(9, 'zinc'), 'top'],
+      [card(2, 'blue'), 'bottom'],
+      [card(4, 'green'), 'bottom'],
+      [card(7, 'orange'), 'bottom'],
+    ])
+    expect(state[0].totalCardsStone).toBe(6)
+    expect(state[0].winner).not.toBeNull()
   })
 
   it('RESET returns a fresh, empty board', () => {
@@ -75,6 +118,7 @@ describe('stone reducer', () => {
     expect(reset[0].top.points).toBe(0)
     expect(reset[0].totalCardsStone).toBe(0)
     expect(reset[0].winner).toBeNull()
+    expect(reset[0].firstToComplete).toBeNull()
   })
 })
 

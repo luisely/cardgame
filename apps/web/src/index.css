@@ -6,6 +6,21 @@ body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/*
+ * Tailwind 4 dropped the v3 preflight rule that gave buttons `cursor: pointer`, so
+ * they fall back to the browser default. Put it back.
+ *
+ * It lives in `base` on purpose: utilities win over base regardless of specificity,
+ * so components that need another cursor (a draggable card uses `cursor-grab`, a
+ * disabled control uses `cursor-not-allowed`) keep overriding this.
+ */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 /* width */
 ::-webkit-scrollbar {
   width: 10px;

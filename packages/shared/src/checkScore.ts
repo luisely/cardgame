@@ -1,10 +1,11 @@
 import { Card } from './card'
 
-const pointsToAdd = {
+/** Bonus added on top of the sum of the card values, per combination. */
+export const COMBO_POINTS = {
   run: 300,
   three: 400,
   colors: 200,
-}
+} as const
 
 // 1. Run + Colors: 500P
 // 2. Three:        400P
@@ -18,15 +19,15 @@ function isSequence(array: Card[]) {
       return 0
     }
   }
-  return pointsToAdd.run
+  return COMBO_POINTS.run
 }
 
 function hasSameColors(array: Card[]) {
-  return array.every((card) => card.color === array[0].color) === true ? pointsToAdd.colors : 0
+  return array.every((card) => card.color === array[0].color) === true ? COMBO_POINTS.colors : 0
 }
 
 function threeOfKind(array: Card[]) {
-  return array.every((card) => card.cardValue === array[0].cardValue) === true ? pointsToAdd.three : 0
+  return array.every((card) => card.cardValue === array[0].cardValue) === true ? COMBO_POINTS.three : 0
 }
 
 export const checkScore = (cardsOnBoard: Card[]): number => {

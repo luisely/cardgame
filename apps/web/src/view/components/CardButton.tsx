@@ -1,19 +1,10 @@
 import { ComponentProps, memo } from 'react'
-import { Card, CardColor } from '@shared/card'
+import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { useDrag } from 'react-dnd'
 import { twMerge } from 'tailwind-merge'
 
-import diamond from '../assets/diamond.svg'
-
-const colorVariants: Record<CardColor, string> = {
-  blue: 'bg-blue-700',
-  yellow: 'bg-violet-700',
-  green: 'bg-green-700',
-  orange: 'bg-amber-700',
-  red: 'bg-red-700',
-  zinc: 'bg-zinc-700',
-}
+import { CardFace } from './CardFace'
 
 type CardButtonProps = ComponentProps<'button'> & {
   card: Card
@@ -65,12 +56,7 @@ export const CardButton = memo(function CardButton({
         className,
       )}
     >
-      <div className={twMerge(' h-[96%] m-[2px] rounded flex items-center justify-center', colorVariants[card.color])}>
-        <div className=" flex bg-no-repeat items-center justify-center bg-center relative">
-          <img src={diamond} alt="" className="h-20" />
-          <p className={twMerge('drop-shadow-2xl absolute italic', dropClassName)}>{card.cardValue}</p>
-        </div>
-      </div>
+      <CardFace card={card} valueClassName={dropClassName} />
     </button>
   )
 })

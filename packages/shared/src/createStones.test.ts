@@ -15,6 +15,7 @@ describe('createStones', () => {
   it('starts every stone empty and unclaimed', () => {
     for (const stone of createStones()) {
       expect(stone.winner).toBeNull()
+      expect(stone.firstToComplete).toBeNull()
       expect(stone.totalCardsStone).toBe(0)
       expect(stone.top).toEqual({ cards: [], points: 0 })
       expect(stone.bottom).toEqual({ cards: [], points: 0 })

@@ -5,6 +5,7 @@ import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { Stone } from '@shared/stone'
 import { deck } from '@shared/deck'
+import { findWinner } from '@shared/winCondition'
 import { useStone } from './useStone'
 
 export type PlayerCards = {
@@ -90,21 +91,8 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
   )
 
   // winner is fully derived from the stones, so we compute it instead of
-  // storing it in state and syncing via an effect.
-  const winner = useMemo<Winner>(() => {
-    const counts = stones.reduce(
-      (acc, stone) => {
-        if (stone.winner === 'top') acc.top += 1
-        else if (stone.winner === 'bottom') acc.bottom += 1
-        return acc
-      },
-      { top: 0, bottom: 0 },
-    )
-
-    if (counts.top >= 3) return 'top'
-    if (counts.bottom >= 3) return 'bottom'
-    return ''
-  }, [stones])
+  // storing it in state and syncing via an effect. Same rule the server enforces.
+  const winner = useMemo<Winner>(() => findWinner(stones), [stones])
 
   const isAllowDrop = useCallback(
     (stoneIndex: number, player: Player) => {

@@ -4,6 +4,7 @@ import { GamePhase, PlayerView, Seat } from '@shared/protocol'
 import { deck as fullDeck } from '@shared/deck'
 import { createStones } from '@shared/createStones'
 import { reducer } from '@shared/stoneReducer'
+import { findWinner } from '@shared/winCondition'
 
 type Hands = { top: Card[]; bottom: Card[] }
 type Shuffle = (cards: Card[]) => Card[]
@@ -99,15 +100,7 @@ export class GameEngine {
   }
 
   winner(): '' | Seat {
-    let top = 0
-    let bottom = 0
-    for (const stone of this.stones) {
-      if (stone.winner === 'top') top++
-      else if (stone.winner === 'bottom') bottom++
-    }
-    if (top >= 3) return 'top'
-    if (bottom >= 3) return 'bottom'
-    return ''
+    return findWinner(this.stones)
   }
 
   placeCard(playerId: string, stoneIndex: number, cardId: string): PlaceResult {

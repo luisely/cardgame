@@ -11,6 +11,7 @@ export function createStones(): Stone[] {
     id: String(index + 1),
     totalCardsStone: 0,
     winner: null,
+    firstToComplete: null,
     top: { cards: [], points: 0 },
     bottom: { cards: [], points: 0 },
   }))

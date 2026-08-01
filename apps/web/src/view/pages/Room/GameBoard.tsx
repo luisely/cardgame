@@ -12,7 +12,6 @@ const other = (seat: Player): Player => (seat === 'top' ? 'bottom' : 'top')
 
 function stoneLabel(winner: PlayerView['stones'][number]['winner'], me: Player): string {
   if (!winner) return ''
-  if (winner === 'tie') return 'EMPATE'
   return winner === me ? 'VOCÊ' : 'OPONENTE'
 }
 
