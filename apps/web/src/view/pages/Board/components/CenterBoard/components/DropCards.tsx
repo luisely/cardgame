@@ -52,23 +52,30 @@ export const DropCards = memo(function DropCards({
       data-candrop={canDrop}
       data-player={player}
       data-lost={hasLostStone}
-      // Fading the side that lost leaves the winning hand as the only crisp one, which
-      // reads at a glance across the whole board.
-      className="flex data-[candrop=true]:bg-zinc-900/30 items-end justify-center data-[player=bottom]:items-start data-[player=bottom]:pt-1 h-full transition-opacity duration-500 data-[lost=true]:opacity-40"
+      // The side's cards hug the centre marker: bottom-anchored on top, top-anchored on
+      // bottom. Fading the side that lost leaves the winning hand as the only crisp one.
+      className="flex flex-col items-center justify-end data-[player=bottom]:justify-start data-[player=bottom]:pt-1 data-[candrop=true]:bg-zinc-900/30 h-full transition-opacity duration-500 data-[lost=true]:opacity-40"
     >
-      {cards.map((card) => (
-        <CardButton
-          key={card.id}
-          card={card}
-          isDisabled={true}
-          player={player}
-          canDrag={false}
-          // Sized per breakpoint so a full stone side (3 cards) always fits inside one
-          // grid column: column width is (container - padding - gaps) / 7.
-          className="w-6 h-8 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19"
-          dropClassName="text-xs md:text-sm lg:text-lg xl:text-2xl"
-        />
-      ))}
+      {/*
+        Stacked on phones, side by side from md up. A column then only needs the width of
+        a single card instead of three, which is what makes 7 stones fit on a 360px screen
+        while letting the cards grow. Portrait has vertical room to spare, not horizontal.
+      */}
+      <div className="flex flex-col md:flex-row items-center justify-center gap-px md:gap-0">
+        {cards.map((card) => (
+          <CardButton
+            key={card.id}
+            card={card}
+            isDisabled={true}
+            player={player}
+            canDrag={false}
+            // Phones: one card per column, so it can be large. From md up three sit side by
+            // side, so each must fit in (container - padding - gaps) / 7 divided by three.
+            className="w-10 h-14 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19"
+            dropClassName="text-lg md:text-sm lg:text-lg xl:text-2xl"
+          />
+        ))}
+      </div>
     </div>
   )
 })

@@ -16,7 +16,9 @@ export function CenterBoard() {
   return (
     <div className="flex flex-col justify-center h-full px-1">
       <div
-        className="grid grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] grid-flow-col gap-x-1"
+        // Tall rows on phones because each side stacks its 3 cards; short rows from md up
+        // where they sit side by side.
+        className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] grid-flow-col gap-x-1"
         style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}
       >
         {stones.map((stone, index) => (
