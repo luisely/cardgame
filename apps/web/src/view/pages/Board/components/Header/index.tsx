@@ -5,8 +5,8 @@ export function Header() {
   const { deck, turnPlayer, winner, openRulesModal, startNewGame } = useBoard()
 
   return (
-    <div className="after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
-      <div className="flex h-10 md:h-12 2xl:h-14 justify-between items-center w-full">
+    <div className="shrink-0 after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
+      <div className="flex h-9 md:h-12 2xl:h-14 justify-between items-center w-full">
         <div className="w-1/3 flex items-center gap-1">
           <button
             className="font-medium px-2 hover:text-emerald-500 transition-colors"

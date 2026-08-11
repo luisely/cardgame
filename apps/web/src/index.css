@@ -7,6 +7,17 @@ body {
 }
 
 /*
+ * Mobile browsers turn a downward drag at the top of the page into a pull-to-refresh and
+ * a drag past the end into a rubber-band bounce. Both fire while a card is being dragged
+ * across the board, so they are switched off. The page itself stays scrollable — the home
+ * screen needs it; the board screens cap themselves at 100dvh instead.
+ */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/*
  * Tailwind 4 dropped the v3 preflight rule that gave buttons `cursor: pointer`, so
  * they fall back to the browser default. Put it back.
  *
@@ -18,6 +29,16 @@ body {
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+
+  /*
+   * Tapping a card must register at once. Without this, mobile browsers hold the tap for
+   * ~300ms waiting to see whether it is a double-tap-to-zoom, which makes playing a card
+   * by touch feel broken.
+   */
+  button,
+  [role='button'] {
+    touch-action: manipulation;
   }
 }
 

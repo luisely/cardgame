@@ -1,8 +1,8 @@
+import { randomId } from './randomId'
+
 /** Long, unguessable room id (no auth, so the link is the secret). */
 export function createRoomId(): string {
-  const bytes = new Uint8Array(9)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return randomId(9)
 }
 
 /** Absolute shareable URL for a room. */

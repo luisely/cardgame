@@ -7,6 +7,7 @@ import { Stone } from '@shared/stone'
 import { deck, HAND_SIZE } from '@shared/deck'
 import { findWinner } from '@shared/winCondition'
 import { useStone } from './useStone'
+import { useCardSelection } from '../../../../hooks/useCardSelection'
 
 export type PlayerCards = {
   top: Card[]
@@ -29,6 +30,8 @@ interface BoardContextProps {
   turnPlayer: Player
   playersCards: PlayerCards
   isRulesModalOpen: boolean
+  /** Card armed for tap-to-play by the player on turn, if any. */
+  selectedCard: Card | null
   changeTurnPlayer(): void
   openRulesModal(): void
   closeRulesModal(): void
@@ -38,6 +41,10 @@ interface BoardContextProps {
   isAllowDrop(stoneIndex: number, player: Player): boolean
   addCardToStone(stoneIndex: number, card: Card, player: Player): void
   handlePlaceCardOnStone(player: Player, stoneIndex: number, card: Card): void
+  /** Arms (or disarms) a card of the player on turn. */
+  toggleSelectedCard(card: Card): void
+  /** Commits the armed card to a stone. No-op when nothing is armed. */
+  placeSelectedCardOnStone(stoneIndex: number): void
 }
 
 export const BoardContext = createContext({} as BoardContextProps)
@@ -114,11 +121,25 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
     [addCardToStone, removeCardFromPlayer, getNewCard, changeTurnPlayer],
   )
 
+  // Tap-to-play, for touch devices where dragging never fires. Hotseat, so the armed card
+  // is dropped as soon as the seat changes and the other player takes over.
+  const { selectedCard, toggleCard, clearSelection } = useCardSelection(turnPlayer)
+
+  const placeSelectedCardOnStone = useCallback(
+    (stoneIndex: number) => {
+      if (!selectedCard || !isAllowDrop(stoneIndex, turnPlayer)) return
+      handlePlaceCardOnStone(turnPlayer, stoneIndex, selectedCard)
+      clearSelection()
+    },
+    [selectedCard, isAllowDrop, turnPlayer, handlePlaceCardOnStone, clearSelection],
+  )
+
   const startNewGame = useCallback(() => {
     setGame(dealGame())
     setTurnPlayer('top')
     resetStones()
-  }, [resetStones])
+    clearSelection()
+  }, [resetStones, clearSelection])
 
   const value = useMemo<BoardContextProps>(
     () => ({
@@ -137,6 +158,9 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       isAllowDrop,
       addCardToStone,
       handlePlaceCardOnStone,
+      selectedCard,
+      toggleSelectedCard: toggleCard,
+      placeSelectedCardOnStone,
     }),
     [
       game,
@@ -153,6 +177,9 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       isAllowDrop,
       addCardToStone,
       handlePlaceCardOnStone,
+      selectedCard,
+      toggleCard,
+      placeSelectedCardOnStone,
     ],
   )
 

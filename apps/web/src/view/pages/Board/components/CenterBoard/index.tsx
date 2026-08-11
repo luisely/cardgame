@@ -11,14 +11,16 @@ const claimSideOf = (winner: string | null): ClaimSide => {
 }
 
 export function CenterBoard() {
-  const { stones, handlePlaceCardOnStone, isAllowDrop } = useBoard()
+  const { stones, handlePlaceCardOnStone, isAllowDrop, selectedCard, placeSelectedCardOnStone } = useBoard()
 
   return (
-    <div className="flex flex-col justify-center h-full px-1">
+    <div className="flex flex-col justify-center h-full min-h-0 px-1">
       <div
-        // Tall rows on phones because each side stacks its 3 cards; short rows from md up
-        // where they sit side by side, growing again as the board widens.
-        className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
+        // Phones: the rows split the height that is actually available (the cards size
+        // themselves to it), instead of a fixed height that forced the layout taller than a
+        // short viewport. From md up the sides sit side by side, so the rows are short and
+        // fixed again, growing as the board widens.
+        className="grid h-full md:h-auto grid-rows-[minmax(0,1fr)_28px_minmax(0,1fr)] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
         style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}
       >
         {stones.map((stone, index) => (
@@ -29,6 +31,10 @@ export function CenterBoard() {
               player="top"
               cards={stone.top.cards}
               hasLostStone={stone.winner === 'bottom'}
+              // Only the seat on turn can have a card armed, so this lights up one side only.
+              canTapPlace={!!selectedCard && isAllowDrop(index, 'top')}
+              onTapPlace={() => placeSelectedCardOnStone(index)}
+              tapLabel={`Jogar carta ${selectedCard?.cardValue ?? ''} na pedra ${stone.id}`}
             />
 
             <StoneMarker
@@ -42,6 +48,9 @@ export function CenterBoard() {
               isAllowDrop={({ player }) => isAllowDrop(index, player)}
               cards={stone.bottom.cards}
               hasLostStone={stone.winner === 'top'}
+              canTapPlace={!!selectedCard && isAllowDrop(index, 'bottom')}
+              onTapPlace={() => placeSelectedCardOnStone(index)}
+              tapLabel={`Jogar carta ${selectedCard?.cardValue ?? ''} na pedra ${stone.id}`}
             />
           </React.Fragment>
         ))}

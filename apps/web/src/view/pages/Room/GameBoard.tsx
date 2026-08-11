@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { FaCircleQuestion, FaHand, FaLayerGroup } from 'react-icons/fa6'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
@@ -7,6 +7,7 @@ import { DropCards } from '../Board/components/CenterBoard/components/DropCards'
 import { StoneMarker } from '../../components/StoneMarker'
 import { RulesModal } from '../../components/RulesModal'
 import { ConfettiComp } from '../../components/ConfettiComp'
+import { useCardSelection } from '../../hooks/useCardSelection'
 
 const other = (seat: Player): Player => (seat === 'top' ? 'bottom' : 'top')
 
@@ -38,6 +39,19 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
   const myTurn = view.phase === 'playing' && view.turn === me && !view.winner
   const iWon = view.winner === me
 
+  // Tap-to-play, for touch devices where dragging never fires. Re-armed from scratch on
+  // every turn change so a card selected while waiting cannot be played out of turn.
+  const { selectedCard, toggleCard, clearSelection } = useCardSelection(`${view.turn}|${view.phase}|${view.winner}`)
+
+  const placeSelectedCard = useCallback(
+    (stoneIndex: number) => {
+      if (!selectedCard) return
+      onPlace(stoneIndex, selectedCard.id)
+      clearSelection()
+    },
+    [selectedCard, onPlace, clearSelection],
+  )
+
   // Offer the rematch only after the result has had a moment to sink in. Keyed on the
   // winner so a new match hides the button again.
   useEffect(() => {
@@ -50,11 +64,11 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
   }, [view.winner])
 
   return (
-    <div className="flex flex-col items-center justify-center h-full bg-zinc-800">
+    <div className="flex flex-col items-center justify-center h-full overflow-hidden bg-zinc-800">
       {/* Capped rather than fully fluid so ultrawide screens don't stretch the board into
           near-empty columns; px-6 keeps it off the edges at the 2xl breakpoint itself. */}
-      <div className="flex flex-col text-white w-full h-full max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1800px] 2xl:px-6">
-        <div className="flex h-10 md:h-12 2xl:h-14 justify-between items-center px-2 gap-2">
+      <div className="flex flex-col text-white w-full h-full min-h-0 max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1800px] 2xl:px-6">
+        <div className="flex h-9 md:h-12 2xl:h-14 shrink-0 justify-between items-center px-2 gap-2">
           <span className="shrink-0 flex items-center gap-2">
             <button
               type="button"
@@ -100,12 +114,18 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
           </span>
         </div>
 
-        <div className="flex flex-col h-full">
-          <div className="flex-1 flex flex-col justify-center px-1">
+        {/* Board and hand share whatever the header leaves. `min-h-0` is what lets them
+            shrink to it instead of overflowing, and the gap is fixed and small: the old
+            layout centred the board inside the leftover space, so half of that space piled
+            up between the board and the hand and pushed the hand off the screen. */}
+        <div className="flex flex-1 min-h-0 flex-col gap-1 md:gap-2">
+          <div className="flex-1 min-h-0 flex flex-col justify-center px-1">
             <div
-              // Tall rows on phones because each side stacks its 3 cards; short rows from md
-              // up where they sit side by side, growing again as the board widens.
-              className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
+              // Phones: the rows split the height that is actually available (the cards size
+              // themselves to it), instead of the fixed 176px that used to force the layout
+              // taller than a short viewport. From md up the sides sit side by side, so the
+              // rows are short and fixed again, growing as the board widens.
+              className="grid h-full md:h-auto grid-rows-[minmax(0,1fr)_28px_minmax(0,1fr)] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
               style={{ gridTemplateColumns: `repeat(${view.stones.length}, minmax(0, 1fr))` }}
             >
               {view.stones.map((stone, index) => (
@@ -125,22 +145,32 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
                     label={stone.winner ? stoneLabel(stone.winner, me) : 'PEDRA ' + stone.id}
                   />
 
-                  {/* my side — visual bottom, droppable on my turn */}
+                  {/* my side — visual bottom, droppable on my turn, tappable once a card is
+                      armed so the stone can be played by touch too */}
                   <DropCards
                     player={me}
                     cards={stone[me].cards}
                     onDrop={(item) => onPlace(index, item.card.id)}
                     isAllowDrop={() => myTurn && stone[me].cards.length < 3}
                     hasLostStone={stone.winner === opp}
+                    canTapPlace={!!selectedCard && myTurn && stone[me].cards.length < 3}
+                    onTapPlace={() => placeSelectedCard(index)}
+                    tapLabel={`Jogar carta ${selectedCard?.cardValue ?? ''} na pedra ${stone.id}`}
                   />
                 </Fragment>
               ))}
             </div>
           </div>
 
-          {/* my hand — visual bottom, draggable only on my turn */}
-          <div className="flex items-center justify-center gap-1 h-24 md:h-32 w-full">
-            <CardsPlayer data={view.myHand} isDisabled={!myTurn} player={me} />
+          {/* my hand — visual bottom, draggable on my turn and tappable to arm a card */}
+          <div className="flex shrink-0 items-center justify-center gap-0.5 md:gap-1 h-[76px] md:h-32 w-full px-1 pb-1">
+            <CardsPlayer
+              data={view.myHand}
+              isDisabled={!myTurn}
+              player={me}
+              selectedCardId={selectedCard?.id ?? null}
+              onSelectCard={toggleCard}
+            />
           </div>
         </div>
       </div>

@@ -34,8 +34,13 @@ export function CardFace({ card, className, valueClassName }: CardFaceProps) {
         className,
       )}
     >
-      <div className=" flex bg-no-repeat items-center justify-center bg-center relative">
-        <img src={diamond} alt="" className="h-20" />
+      <div className="relative flex h-full w-full items-center justify-center">
+        {/*
+          Sized from the card instead of a fixed 80px: the placed cards on a phone are
+          smaller than that, so the diamond used to spill out of them (same in the rules
+          panel). `object-contain` keeps it square whatever box it lands in.
+        */}
+        <img src={diamond} alt="" className="h-full w-full object-contain p-[6%]" />
         <p className={twMerge('drop-shadow-2xl absolute italic', valueClassName)}>{card.cardValue}</p>
       </div>
     </div>
