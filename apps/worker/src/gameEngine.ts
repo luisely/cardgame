@@ -1,8 +1,8 @@
 import { Card } from '@shared/card'
 import { Stone } from '@shared/stone'
-import { GamePhase, PlayerView, Seat } from '@shared/protocol'
-import { deck as fullDeck, HAND_SIZE } from '@shared/deck'
-import { createStones } from '@shared/createStones'
+import { GameErrorCode, GamePhase, PlayerView, Seat } from '@shared/protocol'
+import { deck as fullDeck, HAND_SIZE, shuffle as defaultShuffle } from '@shared/deck'
+import { CARDS_PER_STONE_SIDE, createStones } from '@shared/createStones'
 import { reducer } from '@shared/stoneReducer'
 import { findWinner } from '@shared/winCondition'
 
@@ -13,16 +13,7 @@ const SEATS: Seat[] = ['top', 'bottom']
 const other = (seat: Seat): Seat => (seat === 'top' ? 'bottom' : 'top')
 const byCardValue = (a: Card, b: Card) => a.cardValue - b.cardValue
 
-function defaultShuffle(cards: Card[]): Card[] {
-  const arr = cards.slice()
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[arr[i], arr[j]] = [arr[j], arr[i]]
-  }
-  return arr
-}
-
-export type PlaceResult = { ok: true } | { ok: false; error: string }
+export type ActionResult = { ok: true } | { ok: false; error: GameErrorCode }
 
 export type EngineSnapshot = {
   phase: GamePhase
@@ -103,19 +94,19 @@ export class GameEngine {
     return findWinner(this.stones)
   }
 
-  placeCard(playerId: string, stoneIndex: number, cardId: string): PlaceResult {
-    if (this.phase !== 'playing') return { ok: false, error: 'game not in progress' }
+  placeCard(playerId: string, stoneIndex: number, cardId: string): ActionResult {
+    if (this.phase !== 'playing') return { ok: false, error: 'not-in-progress' }
 
     const seat = this.seatOf(playerId)
-    if (!seat) return { ok: false, error: 'not a player in this room' }
-    if (seat !== this.turn) return { ok: false, error: 'not your turn' }
+    if (!seat) return { ok: false, error: 'not-in-room' }
+    if (seat !== this.turn) return { ok: false, error: 'not-your-turn' }
 
     const stone = this.stones[stoneIndex]
-    if (!stone) return { ok: false, error: 'invalid stone' }
-    if (stone[seat].cards.length >= 3) return { ok: false, error: 'stone side is full' }
+    if (!stone) return { ok: false, error: 'invalid-stone' }
+    if (stone[seat].cards.length >= CARDS_PER_STONE_SIDE) return { ok: false, error: 'stone-full' }
 
     const card = this.hands[seat].find((c) => c.id === cardId)
-    if (!card) return { ok: false, error: 'card not in your hand' }
+    if (!card) return { ok: false, error: 'card-not-in-hand' }
 
     this.stones = reducer(this.stones, { type: 'ADD_CARD', payload: { stoneIndex, card, player: seat } })
     this.hands[seat] = this.hands[seat].filter((c) => c.id !== cardId)
@@ -131,11 +122,15 @@ export class GameEngine {
     return { ok: true }
   }
 
-  /** Start a fresh match with the same players. */
-  rematch() {
-    if (this.seats.top && this.seats.bottom) {
-      this.deal()
-    }
+  /** Start a fresh match with the same players. Only a seated player may, and only once the match is over. */
+  rematch(playerId: string): ActionResult {
+    const seat = this.seatOf(playerId)
+    if (!seat) return { ok: false, error: 'not-in-room' }
+    if (this.phase !== 'finished') return { ok: false, error: 'not-finished' }
+    if (!this.connected[other(seat)]) return { ok: false, error: 'opponent-away' }
+
+    this.deal()
+    return { ok: true }
   }
 
   /** Serializable snapshot for Durable Object storage (excludes live connection flags). */

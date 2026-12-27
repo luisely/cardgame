@@ -10,31 +10,25 @@ type CardButtonProps = ComponentProps<'button'> & {
   card: Card
   isDisabled: boolean
   player: Player
-  canDrag?: boolean
-  className?: string
-  dropClassName?: string
 }
 
 export const CardButton = memo(function CardButton({
   card,
   isDisabled,
   player,
-  canDrag,
-  className,
-  dropClassName,
   ...props
 }: CardButtonProps) {
   const [{ isDragging }, drag] = useDrag(
     () => ({
       type: player,
       item: { card, player },
-      canDrag: canDrag ?? !isDisabled,
+      canDrag: !isDisabled,
       collect: (monitor) => ({
         isDragging: monitor.isDragging(),
         handlerId: monitor.getHandlerId(),
       }),
     }),
-    [card, player, canDrag, isDisabled],
+    [card, player, isDisabled],
   )
 
   return (
@@ -53,10 +47,9 @@ export const CardButton = memo(function CardButton({
         'transition-all hover:bg-slate-100',
         'data-[d=true]:opacity-20 disabled:cursor-not-allowed cursor-grab',
         'animate-slideDownAndFade',
-        className,
       )}
     >
-      <CardFace card={card} valueClassName={dropClassName} />
+      <CardFace card={card} />
     </button>
   )
 })

@@ -1,10 +1,23 @@
 import { DndProvider } from 'react-dnd'
 import { HTML5Backend } from 'react-dnd-html5-backend'
 import type { ReactNode } from 'react'
+import type { GameErrorCode } from '@shared/protocol'
 import { ServerGameProvider, useGame } from '../../../mp/ServerGameContext'
 import { createRoomId, goToRoom, goHome } from '../../../mp/room'
 import { GameBoard } from './GameBoard'
 import { WaitingScreen } from './WaitingScreen'
+
+const ERROR_LABELS: Record<GameErrorCode, string> = {
+  'room-full': 'Esta sala já está cheia',
+  'not-in-room': 'Você ainda não entrou na sala',
+  'not-in-progress': 'A partida não está em andamento',
+  'not-finished': 'A partida ainda não terminou',
+  'not-your-turn': 'Não é a sua vez',
+  'invalid-stone': 'Pedra inválida',
+  'stone-full': 'Seu lado desta pedra já está completo',
+  'card-not-in-hand': 'Esta carta não está na sua mão',
+  'opponent-away': 'O oponente está desconectado',
+}
 
 function Centered({ children }: { children: ReactNode }) {
   return (
@@ -42,7 +55,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   const { view, status, error, placeCard, rematch } = useGame()
 
   if (!view) {
-    if (error === 'Sala cheia') return <RoomFull />
+    if (error === 'room-full') return <RoomFull />
     return <Centered>{status === 'open' ? 'Entrando na sala…' : 'Conectando à sala…'}</Centered>
   }
 
@@ -50,14 +63,25 @@ function RoomScreen({ roomId }: { roomId: string }) {
     return <WaitingScreen roomId={roomId} />
   }
 
+  const isOnline = status === 'open'
+  // One notice at a time, most blocking first.
+  let notice: string | null = null
+  if (!isOnline) notice = 'Conexão perdida. Reconectando…'
+  else if (error) notice = ERROR_LABELS[error]
+  else if (!view.opponentConnected) notice = 'Oponente desconectado'
+
   return (
     <div className="relative h-screen">
-      {error && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 bg-red-900/90 text-red-100 text-sm px-3 py-1 rounded-md border border-red-700">
-          {error}
+      {notice && (
+        // Below the header, so it never hides whose turn it is.
+        <div
+          role="status"
+          className="absolute top-12 md:top-14 2xl:top-16 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap bg-red-900/90 text-red-100 text-sm px-3 py-1 rounded-md border border-red-700"
+        >
+          {notice}
         </div>
       )}
-      <GameBoard view={view} onPlace={placeCard} onRematch={rematch} />
+      <GameBoard view={view} isOnline={isOnline} onPlace={placeCard} onRematch={rematch} />
     </div>
   )
 }

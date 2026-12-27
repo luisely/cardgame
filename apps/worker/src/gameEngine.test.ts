@@ -59,26 +59,26 @@ describe('GameEngine.placeCard validation', () => {
     const engine = new GameEngine(identity)
     engine.join(P1)
     const res = engine.placeCard(P1, 0, '1red')
-    expect(res).toEqual({ ok: false, error: 'game not in progress' })
+    expect(res).toEqual({ ok: false, error: 'not-in-progress' })
   })
 
   it('rejects a move when it is not your turn', () => {
     const engine = seatedGame()
     const res = engine.placeCard(P2, 0, '1blue')
-    expect(res).toEqual({ ok: false, error: 'not your turn' })
+    expect(res).toEqual({ ok: false, error: 'not-your-turn' })
   })
 
   it('rejects a card that is not in your hand', () => {
     const engine = seatedGame()
     // '9red' belongs to bottom, not top
     const res = engine.placeCard(P1, 0, '9red')
-    expect(res).toEqual({ ok: false, error: 'card not in your hand' })
+    expect(res).toEqual({ ok: false, error: 'card-not-in-hand' })
   })
 
   it('rejects a move from someone who is not in the room', () => {
     const engine = seatedGame()
     const res = engine.placeCard('stranger', 0, '1red')
-    expect(res).toEqual({ ok: false, error: 'not a player in this room' })
+    expect(res).toEqual({ ok: false, error: 'not-in-room' })
   })
 
   it('rejects placing on a side that already has 3 cards', () => {
@@ -98,7 +98,7 @@ describe('GameEngine.placeCard validation', () => {
     // now top's turn again
     const view = engine.viewFor('top')
     const res = engine.placeCard(P1, 0, view.myHand[0].id)
-    expect(res).toEqual({ ok: false, error: 'stone side is full' })
+    expect(res).toEqual({ ok: false, error: 'stone-full' })
   })
 })
 
@@ -192,6 +192,65 @@ describe('GameEngine full game', () => {
     // once finished, further moves are rejected (game-over lock)
     const view = engine.viewFor(engine.turn)
     const blocked = engine.placeCard(idOf[engine.turn], 0, view.myHand[0]?.id ?? 'x')
-    expect(blocked).toEqual({ ok: false, error: 'game not in progress' })
+    expect(blocked).toEqual({ ok: false, error: 'not-in-progress' })
+  })
+})
+
+/** Plays the first legal move for whoever holds the turn. */
+function playNext(engine: GameEngine) {
+  const seat = engine.turn
+  const view = engine.viewFor(seat)
+  const stoneIndex = view.stones.findIndex((s) => s[seat].cards.length < 3)
+  return engine.placeCard(idOf[seat], stoneIndex, view.myHand[0].id)
+}
+
+function finishedGame() {
+  const engine = seatedGame()
+  while (engine.phase === 'playing') expect(playNext(engine)).toEqual({ ok: true })
+  return engine
+}
+
+describe('GameEngine.rematch', () => {
+  it('is refused mid-match, leaving the board untouched', () => {
+    const engine = seatedGame()
+    playNext(engine)
+    const before = engine.snapshot()
+    expect(engine.rematch(P1)).toEqual({ ok: false, error: 'not-finished' })
+    expect(engine.snapshot()).toEqual(before)
+  })
+
+  it('is refused for someone without a seat', () => {
+    expect(finishedGame().rematch('stranger')).toEqual({ ok: false, error: 'not-in-room' })
+  })
+
+  it('is refused while the opponent is away', () => {
+    const engine = finishedGame()
+    engine.setConnected('bottom', false)
+    expect(engine.rematch(P1)).toEqual({ ok: false, error: 'opponent-away' })
+  })
+
+  it('deals a fresh match once finished', () => {
+    const engine = finishedGame()
+    expect(engine.rematch(P2)).toEqual({ ok: true })
+    expect(engine.phase).toBe('playing')
+    expect(engine.viewFor('top').deckCount).toBe(54 - 12)
+  })
+})
+
+describe('GameEngine snapshot/restore', () => {
+  it('resumes a match exactly where it was after a serialization round trip', () => {
+    const engine = seatedGame()
+    for (let i = 0; i < 9; i++) playNext(engine)
+
+    const restored = new GameEngine(identity)
+    restored.restore(JSON.parse(JSON.stringify(engine.snapshot())))
+    // Connection flags are not persisted; the players come back through join.
+    expect(restored.isConnected('top')).toBe(false)
+    expect(restored.join(P1)).toBe('top')
+    expect(restored.join(P2)).toBe('bottom')
+
+    expect(restored.viewFor('top')).toEqual(engine.viewFor('top'))
+    expect(restored.viewFor('bottom')).toEqual(engine.viewFor('bottom'))
+    expect(playNext(restored)).toEqual({ ok: true })
   })
 })

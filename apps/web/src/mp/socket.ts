@@ -8,11 +8,13 @@ export function partyHost(): string {
   return import.meta.env.VITE_PARTY_HOST ?? window.location.host
 }
 
-export function createGameSocket(room: string, id?: string): PartySocket {
+export function createGameSocket(room: string): PartySocket {
   return new PartySocket({
     host: partyHost(),
     party: PARTY,
     room,
-    id,
+    // A move queued while offline would be flushed before the re-join and refused, so
+    // drop it: the board is locked while disconnected anyway.
+    maxEnqueuedMessages: 0,
   })
 }

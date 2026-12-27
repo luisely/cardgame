@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react'
-import Confetti from 'react-confetti'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+
+// Only needed once a match ends. Purely decorative, so a failed download (e.g. a new
+// deploy replaced the chunk mid-match) must not take the board down with it.
+const Confetti = lazy<ComponentType<WindowSize>>(() =>
+  import('react-confetti').catch(() => ({ default: () => null })),
+)
 
 type WindowSize = {
   width: number
@@ -59,7 +64,11 @@ export function ConfettiComp({ message, celebrate = true }: ConfettiCompProps) {
         {celebrate ? '🎉 ' : ''}
         {message}
       </div>
-      {celebrate && <Confetti width={windowSize.width} height={windowSize.height} />}
+      {celebrate && (
+        <Suspense fallback={null}>
+          <Confetti width={windowSize.width} height={windowSize.height} />
+        </Suspense>
+      )}
     </div>
   )
 }

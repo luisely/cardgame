@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { FaCircleQuestion, FaHand, FaLayerGroup } from 'react-icons/fa6'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
+import { CARDS_PER_STONE_SIDE } from '@shared/createStones'
 import { CardsPlayer } from '../Board/components/CardsPlayer'
 import { DropCards } from '../Board/components/CenterBoard/components/DropCards'
 import { StoneMarker } from '../../components/StoneMarker'
@@ -17,6 +18,8 @@ function stoneLabel(winner: PlayerView['stones'][number]['winner'], me: Player):
 
 type Props = {
   view: PlayerView
+  /** False while our own connection is down: the board stays visible but locked. */
+  isOnline: boolean
   onPlace: (stoneIndex: number, cardId: string) => void
   onRematch: () => void
 }
@@ -30,12 +33,13 @@ const REMATCH_DELAY_MS = 5000
  * (top/bottom) you actually hold. Only presentation is mirrored — stone.top /
  * stone.bottom keep their authoritative seat meaning.
  */
-export function GameBoard({ view, onPlace, onRematch }: Props) {
+export function GameBoard({ view, isOnline, onPlace, onRematch }: Props) {
   const [isRulesOpen, setIsRulesOpen] = useState(false)
   const [canRematch, setCanRematch] = useState(false)
   const me = view.mySeat
   const opp = other(me)
   const myTurn = view.phase === 'playing' && view.turn === me && !view.winner
+  const canPlay = myTurn && isOnline
   const iWon = view.winner === me
 
   // Offer the rematch only after the result has had a moment to sink in. Keyed on the
@@ -69,7 +73,7 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
               <button
                 type="button"
                 onClick={onRematch}
-                disabled={!view.opponentConnected}
+                disabled={!isOnline || !view.opponentConnected}
                 title={view.opponentConnected ? undefined : 'Aguardando o oponente reconectar'}
                 className="animate-slideDownAndFade text-xs md:text-sm 2xl:text-base font-medium px-2 py-1 rounded-md bg-emerald-700 transition-colors hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
               >
@@ -130,7 +134,7 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
                     player={me}
                     cards={stone[me].cards}
                     onDrop={(item) => onPlace(index, item.card.id)}
-                    isAllowDrop={() => myTurn && stone[me].cards.length < 3}
+                    isAllowDrop={() => canPlay && stone[me].cards.length < CARDS_PER_STONE_SIDE}
                     hasLostStone={stone.winner === opp}
                   />
                 </Fragment>
@@ -140,7 +144,7 @@ export function GameBoard({ view, onPlace, onRematch }: Props) {
 
           {/* my hand — visual bottom, draggable only on my turn */}
           <div className="flex items-center justify-center gap-1 h-24 md:h-32 w-full">
-            <CardsPlayer data={view.myHand} isDisabled={!myTurn} player={me} />
+            <CardsPlayer data={view.myHand} isDisabled={!canPlay} player={me} />
           </div>
         </div>
       </div>

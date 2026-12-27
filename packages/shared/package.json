@@ -13,10 +13,10 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.10"
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
-    "immer": "^11.1.15"
+    "immer": "^11.2.26"
   }
 }

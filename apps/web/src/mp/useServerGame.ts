@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type PartySocket from 'partysocket'
-import type { ClientMessage, PlayerView, ServerMessage } from '@shared/protocol'
+import type { ClientMessage, GameErrorCode, PlayerView, ServerMessage } from '@shared/protocol'
 import { createGameSocket } from './socket'
 import { getPlayerId } from './playerId'
 
@@ -9,20 +9,23 @@ export type ConnectionStatus = 'connecting' | 'open' | 'closed'
 export type ServerGame = {
   view: PlayerView | null
   status: ConnectionStatus
-  error: string | null
+  error: GameErrorCode | null
   placeCard: (stoneIndex: number, cardId: string) => void
   rematch: () => void
 }
 
+/** How long a refused action stays on screen. */
+const ERROR_DURATION_MS = 4000
+
 export function useServerGame(room: string): ServerGame {
   const [view, setView] = useState<PlayerView | null>(null)
   const [status, setStatus] = useState<ConnectionStatus>('connecting')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ code: GameErrorCode } | null>(null)
   const socketRef = useRef<PartySocket | null>(null)
 
   useEffect(() => {
     const playerId = getPlayerId()
-    const socket = createGameSocket(room, playerId)
+    const socket = createGameSocket(room)
     socketRef.current = socket
 
     const send = (message: ClientMessage) => socket.send(JSON.stringify(message))
@@ -45,7 +48,7 @@ export function useServerGame(room: string): ServerGame {
         setView(message.view)
         setError(null)
       } else if (message.type === 'error') {
-        setError(message.message)
+        setError({ code: message.code })
       }
     }
 
@@ -64,6 +67,13 @@ export function useServerGame(room: string): ServerGame {
     }
   }, [room])
 
+  // Refused actions fade on their own; a full room is a permanent answer, so it stays.
+  useEffect(() => {
+    if (!error || error.code === 'room-full') return
+    const timeoutId = window.setTimeout(() => setError(null), ERROR_DURATION_MS)
+    return () => window.clearTimeout(timeoutId)
+  }, [error])
+
   const placeCard = useCallback((stoneIndex: number, cardId: string) => {
     socketRef.current?.send(JSON.stringify({ type: 'placeCard', stoneIndex, cardId } satisfies ClientMessage))
   }, [])
@@ -72,5 +82,5 @@ export function useServerGame(room: string): ServerGame {
     socketRef.current?.send(JSON.stringify({ type: 'rematch' } satisfies ClientMessage))
   }, [])
 
-  return { view, status, error, placeCard, rematch }
+  return { view, status, error: error?.code ?? null, placeCard, rematch }
 }

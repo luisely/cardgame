@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deck, DECK_COLORS, CARD_VALUES, HAND_SIZE } from './deck'
+import { deck, DECK_COLORS, CARD_VALUES, HAND_SIZE, shuffle } from './deck'
 import { STONE_COUNT, CARDS_PER_STONE_SIDE } from './createStones'
 
 describe('deck', () => {
@@ -40,5 +40,15 @@ describe('deck', () => {
       (a, i) => deck.findIndex((b, j) => j !== i && b.color === a.color && b.cardValue === a.cardValue) !== -1,
     )
     expect(sameColorSameValue).toHaveLength(0)
+  })
+})
+
+describe('shuffle', () => {
+  it('keeps every card and leaves the source deck untouched', () => {
+    const before = [...deck]
+    const shuffled = shuffle(deck)
+    const ids = (cards: typeof deck) => cards.map((card) => card.id).sort()
+    expect(ids(shuffled)).toEqual(ids(deck))
+    expect(deck).toEqual(before)
   })
 })
