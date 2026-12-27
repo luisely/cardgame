@@ -1,6 +1,6 @@
 import { Server, routePartykitRequest, type Connection } from 'partyserver'
-import type { ClientMessage, ServerMessage, Seat } from '@shared/protocol'
-import { GameEngine } from './gameEngine'
+import { parseClientMessage, type ServerMessage, type Seat } from '@shared/protocol'
+import { GameEngine, type ActionResult, type EngineSnapshot } from './gameEngine'
 
 export interface Env {
   GameRoom: DurableObjectNamespace<GameRoom>
@@ -8,41 +8,78 @@ export interface Env {
 
 type ConnState = { playerId: string; seat: Seat }
 
-/** One Durable Object instance = one game room/match. Holds the authoritative state. */
+const SNAPSHOT_KEY = 'engine'
+
+/** How long an untouched, empty room is kept before its storage is wiped. */
+const ROOM_TTL_MS = 24 * 60 * 60 * 1000
+
+/**
+ * One Durable Object instance = one game room/match. Holds the authoritative state.
+ *
+ * Hibernation evicts the instance from memory while its sockets stay open, so every
+ * change must be persisted: `onStart` rebuilds the engine when the room wakes up.
+ */
 export class GameRoom extends Server<Env> {
+  static options = { hibernate: true }
+
   private engine = new GameEngine()
+
+  async onStart() {
+    const snapshot = await this.ctx.storage.get<EngineSnapshot>(SNAPSHOT_KEY)
+    if (!snapshot) return
+
+    this.engine.restore(snapshot)
+    for (const connection of this.getConnections()) {
+      const state = this.stateOf(connection)
+      if (state) this.engine.setConnected(state.seat, true)
+    }
+  }
 
   onMessage(connection: Connection, raw: string | ArrayBuffer) {
     if (typeof raw !== 'string') return
 
-    let msg: ClientMessage
-    try {
-      msg = JSON.parse(raw) as ClientMessage
-    } catch {
-      return
-    }
+    const msg = parseClientMessage(raw)
+    if (!msg) return
 
     switch (msg.type) {
       case 'join':
         this.handleJoin(connection, msg.playerId)
         break
       case 'placeCard':
-        this.handlePlaceCard(connection, msg.stoneIndex, msg.cardId)
+        this.handleAction(connection, (playerId) => this.engine.placeCard(playerId, msg.stoneIndex, msg.cardId))
         break
       case 'rematch':
-        this.engine.rematch()
-        this.broadcastState()
+        this.handleAction(connection, (playerId) => this.engine.rematch(playerId))
         break
     }
   }
 
   onClose(connection: Connection) {
+    this.releaseSeat(connection)
+  }
+
+  onError(connection: Connection, error: unknown) {
+    console.error('connection error:', error)
+    this.releaseSeat(connection)
+  }
+
+  async onAlarm() {
+    if ([...this.getConnections()].length > 0) {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS)
+      return
+    }
+    await this.ctx.storage.deleteAll()
+    this.engine = new GameEngine()
+  }
+
+  private releaseSeat(connection: Connection) {
     const state = this.stateOf(connection)
     if (!state) return
 
-    // Only mark the seat disconnected if no other live connection still holds it.
+    // Only mark the seat disconnected if no other live connection still holds it. Compared
+    // by identity: a reconnecting client reuses its connection id, so ids can collide.
     const seatStillHeld = [...this.getConnections()].some(
-      (c) => c.id !== connection.id && this.stateOf(c)?.seat === state.seat,
+      (c) => c !== connection && this.stateOf(c)?.seat === state.seat,
     )
     if (!seatStillHeld) {
       this.engine.setConnected(state.seat, false)
@@ -53,25 +90,33 @@ export class GameRoom extends Server<Env> {
   private handleJoin(connection: Connection, playerId: string) {
     const seat = this.engine.join(playerId)
     if (!seat) {
-      this.send(connection, { type: 'error', message: 'Sala cheia' })
+      this.send(connection, { type: 'error', code: 'room-full' })
       return
     }
     connection.setState({ playerId, seat } satisfies ConnState)
+    this.persist()
     this.broadcastState()
   }
 
-  private handlePlaceCard(connection: Connection, stoneIndex: number, cardId: string) {
+  private handleAction(connection: Connection, action: (playerId: string) => ActionResult) {
     const state = this.stateOf(connection)
-    if (!state) {
-      this.send(connection, { type: 'error', message: 'Você ainda não entrou na sala' })
-      return
-    }
-    const result = this.engine.placeCard(state.playerId, stoneIndex, cardId)
+    const result: ActionResult = state ? action(state.playerId) : { ok: false, error: 'not-in-room' }
     if (!result.ok) {
-      this.send(connection, { type: 'error', message: result.error })
+      this.send(connection, { type: 'error', code: result.error })
       return
     }
+    this.persist()
     this.broadcastState()
+  }
+
+  /**
+   * Saves the match and renews the room's expiry. Not awaited on purpose: the runtime
+   * holds outgoing messages until pending writes are durable, so players never see a
+   * state that could still be lost.
+   */
+  private persist() {
+    void this.ctx.storage.put(SNAPSHOT_KEY, this.engine.snapshot())
+    void this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS)
   }
 
   /** Send each connected player its own filtered view (opponent hand/deck stay hidden). */
