@@ -1,10 +1,10 @@
 import { produce } from 'immer'
-import _ from 'lodash'
 import React, { createContext, useCallback, useMemo, useState } from 'react'
 import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { Stone } from '@shared/stone'
-import { deck, HAND_SIZE } from '@shared/deck'
+import { deck, HAND_SIZE, shuffle } from '@shared/deck'
+import { CARDS_PER_STONE_SIDE } from '@shared/createStones'
 import { findWinner } from '@shared/winCondition'
 import { useStone } from './useStone'
 
@@ -45,7 +45,7 @@ export const BoardContext = createContext({} as BoardContextProps)
 const byCardValue = (a: Card, b: Card) => a.cardValue - b.cardValue
 
 function dealGame(): GameState {
-  const shuffled = _.shuffle(deck)
+  const shuffled = shuffle(deck)
   return {
     players: {
       top: shuffled.slice(0, HAND_SIZE).sort(byCardValue),
@@ -98,7 +98,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
     (stoneIndex: number, player: Player) => {
       if (winner) return false
       if (turnPlayer !== player) return false
-      if (stones[stoneIndex][player].cards.length === 3) return false
+      if (stones[stoneIndex][player].cards.length === CARDS_PER_STONE_SIDE) return false
       return true
     },
     [stones, turnPlayer, winner],
