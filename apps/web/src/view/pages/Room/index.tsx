@@ -21,9 +21,9 @@ const ERROR_LABELS: Record<GameErrorCode, string> = {
 
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-6 text-center">
+    <main className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-6 text-center">
       <div className="text-lg space-y-4">{children}</div>
-    </div>
+    </main>
   )
 }
 
@@ -71,7 +71,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   else if (!view.opponentConnected) notice = 'Oponente desconectado'
 
   return (
-    <div className="relative h-screen">
+    <main className="relative h-screen">
       {notice && (
         // Below the header, so it never hides whose turn it is.
         <div
@@ -82,7 +82,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
         </div>
       )}
       <GameBoard view={view} isOnline={isOnline} onPlace={placeCard} onRematch={rematch} />
-    </div>
+    </main>
   )
 }
 

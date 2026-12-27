@@ -1,6 +1,23 @@
 @import 'tailwindcss';
 @config '../tailwind.config.js';
 
+/* Self-hosted so the first paint does not wait on a third-party stylesheet. Latin only. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./view/assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./view/assets/fonts/jetbrains-mono-latin-400-italic.woff2') format('woff2');
+}
+
 /* Single typeface for the whole app; individual components no longer set it. */
 body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
