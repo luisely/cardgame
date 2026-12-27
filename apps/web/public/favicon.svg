@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 128 128">
+  <g transform="rotate(-14 34 54)">
+    <rect x="12" y="22" width="44" height="64" rx="4" fill="#e4e4e7" />
+    <rect x="14" y="24" width="40" height="60" rx="3" fill="#c10007" />
+    <text x="34" y="54" dy="0.35em" text-anchor="middle" font-family="monospace" font-size="30" font-weight="bold" fill="#fff">3</text>
+  </g>
+  <g transform="rotate(0 64 46)">
+    <rect x="42" y="14" width="44" height="64" rx="4" fill="#e4e4e7" />
+    <rect x="44" y="16" width="40" height="60" rx="3" fill="#c10007" />
+    <text x="64" y="46" dy="0.35em" text-anchor="middle" font-family="monospace" font-size="30" font-weight="bold" fill="#fff">4</text>
+  </g>
+  <g transform="rotate(14 94 54)">
+    <rect x="72" y="22" width="44" height="64" rx="4" fill="#e4e4e7" />
+    <rect x="74" y="24" width="40" height="60" rx="3" fill="#c10007" />
+    <text x="94" y="54" dy="0.35em" text-anchor="middle" font-family="monospace" font-size="30" font-weight="bold" fill="#fff">5</text>
+  </g>
+</svg>

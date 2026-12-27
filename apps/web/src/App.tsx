@@ -6,7 +6,7 @@ const Board = lazy(() => import('./view/pages/Board').then((m) => ({ default: m.
 const Room = lazy(() => import('./view/pages/Room').then((m) => ({ default: m.Room })))
 
 function Loading() {
-  return <div className="h-full flex items-center justify-center text-lg text-white">Carregando…</div>
+  return <main className="h-full flex items-center justify-center text-lg text-white">Carregando…</main>
 }
 
 export function App() {
