@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
 import { act } from 'react'
 import { render, screen, cleanup } from '@testing-library/react'
 import { ConfettiComp } from './ConfettiComp'
@@ -8,6 +8,13 @@ import { ConfettiComp } from './ConfettiComp'
 vi.mock('react-confetti', () => ({
   default: () => <div data-testid="confetti-particles" />,
 }))
+
+// The particles are lazy-loaded; resolve the chunk once so the tests can assert synchronously.
+beforeAll(async () => {
+  render(<ConfettiComp message="warm-up" />)
+  await screen.findByTestId('confetti-particles')
+  cleanup()
+})
 
 afterEach(cleanup)
 

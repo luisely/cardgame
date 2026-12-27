@@ -1,17 +1,8 @@
 import { useDrop } from 'react-dnd'
-import { Card, CardColor } from '@shared/card'
+import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { memo } from 'react'
-import { CardButton } from '../../../../../components/CardButton'
-
-export const colorVariants: Record<CardColor, string> = {
-  blue: 'from-blue-700',
-  yellow: 'from-violet-700',
-  green: 'from-green-700',
-  orange: 'from-orange-700',
-  red: 'from-red-700',
-  zinc: 'from-zinc-700',
-}
+import { CardFace } from '../../../../../components/CardFace'
 
 type DropCardsProps = {
   player: Player
@@ -63,18 +54,17 @@ export const DropCards = memo(function DropCards({
       */}
       <div className="flex flex-col md:flex-row items-center justify-center gap-px md:gap-0">
         {cards.map((card) => (
-          <CardButton
+          // Played cards never move again, so they skip the drag source a hand card needs.
+          // Phones: one card per column, so it can be large. From md up three sit side by
+          // side, so each must fit in (container - padding - gaps) / 7 divided by three.
+          // Each step is sized for the *start* of its range, which is its tightest point.
+          // flow-root keeps the face's margin inside, showing the light frame on every edge.
+          <div
             key={card.id}
-            card={card}
-            isDisabled={true}
-            player={player}
-            canDrag={false}
-            // Phones: one card per column, so it can be large. From md up three sit side by
-            // side, so each must fit in (container - padding - gaps) / 7 divided by three.
-            // Each step is sized for the *start* of its range, which is its tightest point.
-            className="w-10 h-14 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19 2xl:w-16 2xl:h-22 min-[1800px]:w-18 min-[1800px]:h-24"
-            dropClassName="text-lg md:text-sm lg:text-lg xl:text-2xl 2xl:text-3xl"
-          />
+            className="flow-root rounded-md transition-all hover:bg-slate-100 cursor-not-allowed animate-slideDownAndFade w-10 h-14 md:w-8 md:h-11 lg:w-11 lg:h-15 xl:w-14 xl:h-19 2xl:w-16 2xl:h-22 min-[1800px]:w-18 min-[1800px]:h-24"
+          >
+            <CardFace card={card} valueClassName="text-lg md:text-sm lg:text-lg xl:text-2xl 2xl:text-3xl" />
+          </div>
         ))}
       </div>
     </div>
