@@ -2,15 +2,16 @@ import { Card } from '@shared/card'
 import { Stone } from '@shared/stone'
 import { GameErrorCode, GamePhase, PlayerView, Seat } from '@shared/protocol'
 import { deck as fullDeck, HAND_SIZE, shuffle as defaultShuffle } from '@shared/deck'
+import { canClaimStone, otherPlayer as other } from '@shared/claimStone'
 import { CARDS_PER_STONE_SIDE, createStones } from '@shared/createStones'
 import { reducer } from '@shared/stoneReducer'
+import { turnAfterClaiming, turnAfterPlacing } from '@shared/turn'
 import { findWinner } from '@shared/winCondition'
 
 type Hands = { top: Card[]; bottom: Card[] }
 type Shuffle = (cards: Card[]) => Card[]
 
 const SEATS: Seat[] = ['top', 'bottom']
-const other = (seat: Seat): Seat => (seat === 'top' ? 'bottom' : 'top')
 const byCardValue = (a: Card, b: Card) => a.cardValue - b.cardValue
 
 export type ActionResult = { ok: true } | { ok: false; error: GameErrorCode }
@@ -103,6 +104,7 @@ export class GameEngine {
 
     const stone = this.stones[stoneIndex]
     if (!stone) return { ok: false, error: 'invalid-stone' }
+    if (stone.winner && stone[seat].cards.length < CARDS_PER_STONE_SIDE) return { ok: false, error: 'stone-claimed' }
     if (stone[seat].cards.length >= CARDS_PER_STONE_SIDE) return { ok: false, error: 'stone-full' }
 
     const card = this.hands[seat].find((c) => c.id === cardId)
@@ -117,7 +119,28 @@ export class GameEngine {
       this.hands[seat] = [...this.hands[seat], next].sort(byCardValue)
     }
 
-    this.turn = other(seat)
+    this.turn = turnAfterPlacing(this.stones, seat)
+    if (this.winner()) this.phase = 'finished'
+    return { ok: true }
+  }
+
+  /** Take a stone the opponent can no longer win. Part of the turn, before placing a card. */
+  claimStone(playerId: string, stoneIndex: number): ActionResult {
+    const seat = this.seatOf(playerId)
+    if (!seat) return { ok: false, error: 'not-in-room' }
+
+    const stone = this.stones[stoneIndex]
+    if (!stone) return { ok: false, error: 'invalid-stone' }
+    // A double tap on a claim that already went through, which may have ended the turn or
+    // the match. The player got what they asked for, so it is not an error.
+    if (stone.winner === seat) return { ok: true }
+
+    if (this.phase !== 'playing') return { ok: false, error: 'not-in-progress' }
+    if (seat !== this.turn) return { ok: false, error: 'not-your-turn' }
+    if (!canClaimStone(this.stones, stoneIndex, seat)) return { ok: false, error: 'cannot-claim' }
+
+    this.stones = reducer(this.stones, { type: 'CLAIM_STONE', payload: { stoneIndex, player: seat } })
+    this.turn = turnAfterClaiming(this.stones, seat)
     if (this.winner()) this.phase = 'finished'
     return { ok: true }
   }

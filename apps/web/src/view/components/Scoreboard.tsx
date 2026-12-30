@@ -1,6 +1,7 @@
 import type { Player } from '@shared/player'
 import type { Stone } from '@shared/stone'
 import { findMatchPoints } from '@shared/winCondition'
+import { settleDelay } from '../motion/settleDelay'
 
 type ScoreboardProps = {
   stones: Stone[]
@@ -37,7 +38,8 @@ export function Scoreboard({ stones, up, down, names }: ScoreboardProps) {
           <span
             key={stone.id}
             data-owner={stone.winner === up ? 'up' : stone.winner === down ? 'down' : 'none'}
-            className="size-1.5 md:size-2 rounded-full bg-zinc-600 transition-colors duration-500 data-[owner=up]:bg-amber-400 data-[owner=up]:delay-900 data-[owner=down]:bg-emerald-400 data-[owner=down]:delay-900"
+            className="size-1.5 md:size-2 rounded-full bg-zinc-600 transition-colors duration-500 data-[owner=up]:bg-amber-400 data-[owner=down]:bg-emerald-400"
+            style={{ transitionDelay: `${stone.winner ? settleDelay(stone.totalCardsStone) : 0}s` }}
           />
         ))}
       </span>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FaCircleQuestion, FaHand } from 'react-icons/fa6'
 import type { Card } from '@shared/card'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
-import { CARDS_PER_STONE_SIDE } from '@shared/createStones'
+import { findClaimableStones, otherPlayer } from '@shared/claimStone'
+import { canAct, canPlaceCard, isOpenFor } from '@shared/turn'
 import { findMatchPoints } from '@shared/winCondition'
 import { CardsPlayer } from '../Board/components/CardsPlayer'
 import { StoneColumn } from '../../components/StoneColumn'
@@ -13,11 +14,10 @@ import { OpponentHand } from '../../components/OpponentHand'
 import { Scoreboard } from '../../components/Scoreboard'
 import { useCardSelection } from '../../components/useCardSelection'
 import { RulesModal } from '../../components/RulesModal'
-import { ConfettiComp } from '../../components/ConfettiComp'
+import { MatchResult } from '../../components/MatchResult'
+import { winReasonText } from '../../components/winReasonText'
 
 const NO_CARDS: Card[] = []
-
-const other = (seat: Player): Player => (seat === 'top' ? 'bottom' : 'top')
 
 function stoneLabel(winner: PlayerView['stones'][number]['winner'], me: Player): string {
   if (!winner) return ''
@@ -29,6 +29,7 @@ type Props = {
   /** False while our own connection is down: the board stays visible but locked. */
   isOnline: boolean
   onPlace: (stoneIndex: number, cardId: string) => void
+  onClaim: (stoneIndex: number) => void
   onRematch: () => void
 }
 
@@ -41,17 +42,31 @@ const REMATCH_DELAY_MS = 5000
  * (top/bottom) you actually hold. Only presentation is mirrored — stone.top /
  * stone.bottom keep their authoritative seat meaning.
  */
-export function GameBoard({ view, isOnline, onPlace, onRematch }: Props) {
+export function GameBoard({ view, isOnline, onPlace, onClaim, onRematch }: Props) {
   const [isRulesOpen, setIsRulesOpen] = useState(false)
   const [canRematch, setCanRematch] = useState(false)
   const me = view.mySeat
-  const opp = other(me)
+  const opp = otherPlayer(me)
   const myTurn = view.phase === 'playing' && view.turn === me && !view.winner
-  const canPlay = myTurn && isOnline
+  // Closed stones can leave me with nothing but claims to make.
+  const canPlay = myTurn && isOnline && canPlaceCard(view.stones, me)
+  const claimable = useMemo(
+    () => (myTurn && isOnline ? findClaimableStones(view.stones, me) : []),
+    [myTurn, isOnline, view.stones, me],
+  )
   const { selectedCard, toggleCard, takeSelected } = useCardSelection(canPlay ? view.myHand : NO_CARDS)
   const myMatchPoints = findMatchPoints(view.stones, me)
   const oppMatchPoints = findMatchPoints(view.stones, opp)
   const iWon = view.winner === me
+
+  const turnText = () => {
+    if (view.winner) return iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU'
+    // The turn does not alternate when a player has nothing left to do, so say why.
+    if (!myTurn) return canAct(view.stones, me) ? 'VEZ DO OPONENTE' : 'VOCÊ PASSA A VEZ'
+    if (selectedCard) return 'ESCOLHA A PEDRA'
+    if (!canPlaceCard(view.stones, me)) return 'REIVINDIQUE A PEDRA'
+    return canAct(view.stones, opp) ? 'SUA VEZ' : 'OPONENTE PASSOU'
+  }
 
   // Offer the rematch only after the result has had a moment to sink in. Keyed on the
   // winner so a new match hides the button again.
@@ -93,13 +108,7 @@ export function GameBoard({ view, isOnline, onPlace, onRematch }: Props) {
             )}
           </span>
           <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl text-orange-500 font-medium text-center leading-tight">
-            {view.winner
-              ? `${view.winner === me ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU'}`
-              : myTurn
-                ? selectedCard
-                  ? 'ESCOLHA A PEDRA'
-                  : 'SUA VEZ'
-                : 'VEZ DO OPONENTE'}
+            {turnText()}
             <Scoreboard
               stones={view.stones}
               up={opp}
@@ -141,7 +150,9 @@ export function GameBoard({ view, isOnline, onPlace, onRematch }: Props) {
                   down={stone[me]}
                   claimedBy={stone.winner ? (stone.winner === me ? 'down' : 'up') : null}
                   ownerLabel={stoneLabel(stone.winner, me)}
-                  target={selectedCard && stone[me].cards.length < CARDS_PER_STONE_SIDE ? 'down' : null}
+                  target={selectedCard && isOpenFor(stone, me) ? 'down' : null}
+                  claimableBy={claimable.includes(index) ? 'down' : null}
+                  onClaim={() => onClaim(index)}
                   isDecisiveFor={{ up: oppMatchPoints.includes(index), down: myMatchPoints.includes(index) }}
                   onPlay={() => {
                     const card = takeSelected()
@@ -168,7 +179,11 @@ export function GameBoard({ view, isOnline, onPlace, onRematch }: Props) {
       </div>
 
       <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
-      <ConfettiComp message={view.winner ? (iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU') : ''} celebrate={iWon} />
+      <MatchResult
+        message={view.winner ? (iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU') : ''}
+        reason={view.winner ? winReasonText(view.stones, view.winner) : ''}
+        tone={iWon ? 'emerald' : 'defeat'}
+      />
     </div>
   )
 }

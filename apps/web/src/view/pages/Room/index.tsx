@@ -13,6 +13,8 @@ const ERROR_LABELS: Record<GameErrorCode, string> = {
   'not-finished': 'A partida ainda não terminou',
   'not-your-turn': 'Não é a sua vez',
   'invalid-stone': 'Pedra inválida',
+  'stone-claimed': 'Esta pedra já tem dono',
+  'cannot-claim': 'O oponente ainda pode vencer esta pedra',
   'stone-full': 'Seu lado desta pedra já está completo',
   'card-not-in-hand': 'Esta carta não está na sua mão',
   'opponent-away': 'O oponente está desconectado',
@@ -51,7 +53,7 @@ function RoomFull() {
 }
 
 function RoomScreen({ roomId }: { roomId: string }) {
-  const { view, status, error, placeCard, rematch } = useGame()
+  const { view, status, error, placeCard, claimStone, rematch } = useGame()
 
   if (!view) {
     if (error === 'room-full') return <RoomFull />
@@ -80,7 +82,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
           {notice}
         </div>
       )}
-      <GameBoard view={view} isOnline={isOnline} onPlace={placeCard} onRematch={rematch} />
+      <GameBoard view={view} isOnline={isOnline} onPlace={placeCard} onClaim={claimStone} onRematch={rematch} />
     </main>
   )
 }

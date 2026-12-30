@@ -90,6 +90,11 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
               Mesma combinação? Decide a <b className="text-white">soma das cartas</b>. Se a soma também empatar, a pedra
               vai para <b className="text-white">quem completou primeiro</b>.
             </p>
+            <p className="text-white/80">
+              Completou o seu lado e as cartas da mesa provam que o oponente não vence mais? Você pode{' '}
+              <b className="text-white">reivindicar a pedra</b> na sua vez, antes de jogar a carta. Ela fica fechada, e
+              quem não tiver onde jogar passa a vez.
+            </p>
           </section>
 
           <section className="flex flex-col gap-3">

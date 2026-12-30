@@ -9,6 +9,7 @@ describe('parseClientMessage', () => {
     { type: 'join', playerId: 'abc' },
     { type: 'placeCard', stoneIndex: 0, cardId: '1red' },
     { type: 'placeCard', stoneIndex: STONE_COUNT - 1, cardId: '1red' },
+    { type: 'claimStone', stoneIndex: 0 },
     { type: 'rematch' },
   ])('accepts %j', (message) => {
     expect(parse(message)).toEqual(message)
@@ -28,6 +29,8 @@ describe('parseClientMessage', () => {
     { type: 'placeCard', stoneIndex: -1, cardId: '1red' },
     { type: 'placeCard', stoneIndex: STONE_COUNT, cardId: '1red' },
     { type: 'placeCard', stoneIndex: 0 },
+    { type: 'claimStone' },
+    { type: 'claimStone', stoneIndex: STONE_COUNT },
   ])('rejects %j', (message) => {
     expect(parse(message)).toBeNull()
   })

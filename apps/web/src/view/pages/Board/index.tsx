@@ -1,4 +1,5 @@
-import { ConfettiComp } from '../../components/ConfettiComp'
+import { MatchResult } from '../../components/MatchResult'
+import { winReasonText } from '../../components/winReasonText'
 import { BoardProvider } from './components/BoardContext'
 import { useBoard } from './components/BoardContext/useBoard'
 import { RulesModal } from '../../components/RulesModal'
@@ -7,12 +8,17 @@ import { Layout } from './layout'
 
 /** Connects the local board context to the presentational overlays. */
 function BoardOverlays() {
-  const { winner, isRulesModalOpen, closeRulesModal } = useBoard()
+  const { stones, winner, isRulesModalOpen, closeRulesModal } = useBoard()
 
   return (
     <>
       <RulesModal open={isRulesModalOpen} onClose={closeRulesModal} />
-      <ConfettiComp message={winner ? `${winner.toUpperCase()} WIN` : ''} />
+      {/* Whoever wins is in front of this screen, so it always celebrates, in their colour. */}
+      <MatchResult
+        message={winner ? `${winner.toUpperCase()} WIN` : ''}
+        reason={winner ? winReasonText(stones, winner) : ''}
+        tone={winner === 'top' ? 'amber' : 'emerald'}
+      />
     </>
   )
 }
@@ -22,8 +28,8 @@ export function Board() {
     <BoardProvider>
       <BoardMotion>
         <Layout />
+        <BoardOverlays />
       </BoardMotion>
-      <BoardOverlays />
     </BoardProvider>
   )
 }

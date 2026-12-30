@@ -28,6 +28,8 @@ type StoneMarkerProps = {
   ownerLabel: string
   /** Sides that would win the match by claiming it. */
   isDecisiveFor: Record<BoardSide, boolean>
+  /** Seconds to wait before showing a new owner. */
+  delay: number
 }
 
 /**
@@ -35,7 +37,7 @@ type StoneMarkerProps = {
  * carving lights up. Position alone tells the owner, so the colour is only a second cue:
  * green for the lower side (always the viewer online), amber for the upper one.
  */
-export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor }: StoneMarkerProps) {
+export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, delay }: StoneMarkerProps) {
   const index = Number(stoneId) - 1
   const decisiveFor =
     isDecisiveFor.up && isDecisiveFor.down ? 'both' : isDecisiveFor.up ? 'up' : isDecisiveFor.down ? 'down' : null
@@ -73,7 +75,7 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor }: S
           scale: claimedBy ? [1, 1.25, 1] : 1,
         }}
         // After the deciding card has landed and its combination has been shown.
-        transition={{ duration: 0.5, ease: 'easeInOut', delay: claimedBy ? CLAIM_DELAY_S : 0 }}
+        transition={{ duration: 0.5, ease: 'easeInOut', delay: claimedBy ? delay : 0 }}
         className="relative h-10 md:h-12 overflow-visible"
       >
         <defs>
@@ -99,7 +101,8 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor }: S
           fill="none"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="transition-[color,filter] duration-500 group-data-[claimed=up]/marker:delay-900 group-data-[claimed=down]/marker:delay-900 group-data-[claimed=up]/marker:drop-shadow-[0_0_4px_var(--color-amber-400)] group-data-[claimed=down]/marker:drop-shadow-[0_0_4px_var(--color-emerald-400)]"
+          className="transition-[color,filter] duration-500 group-data-[claimed=up]/marker:drop-shadow-[0_0_4px_var(--color-amber-400)] group-data-[claimed=down]/marker:drop-shadow-[0_0_4px_var(--color-emerald-400)]"
+          style={{ transitionDelay: `${claimedBy ? delay : 0}s` }}
         >
           <path d={RUNES[index % RUNES.length]} transform="translate(22 10)" stroke="currentColor" strokeWidth="2" />
           <text
@@ -118,6 +121,3 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor }: S
     </div>
   )
 }
-
-/** Seconds between the deciding play and the stone moving. Matches `delay-900` above. */
-const CLAIM_DELAY_S = 0.9

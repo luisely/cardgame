@@ -6,8 +6,10 @@ Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por
 
 - **Baralho:** 54 cartas únicas, 6 cores × valores de 1 a 9. O id é `valor+cor` (`"7red"`).
 - **Início:** 6 cartas para cada jogador; `top` sempre começa, inclusive na revanche.
-- **Turno:** jogar 1 carta da mão no seu lado de uma das 7 pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como passar nem desfazer.
-- **Pedra:** até 3 cartas por lado. Resolve quando os dois lados estão completos: vence quem tem mais pontos. **Empate: vence quem completou seu lado primeiro** (`firstToComplete`).
+- **Turno:** jogar 1 carta da mão no seu lado de uma das 7 pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como desfazer.
+- **Reivindicar:** antes de jogar a carta, quem completou um lado pode ficar com a pedra se nenhuma carta fora da mesa faz o oponente incompleto vencer (`canClaimStone`). A própria mão conta como "fora da mesa", para não revelá-la. Não gasta a vez, e a pedra fica fechada para os dois.
+- **Passar:** é automático, só para quem não tem onde jogar nem o que reivindicar (`turn.ts`).
+- **Pedra:** até 3 cartas por lado. Resolve sozinha quando os dois lados estão completos: vence quem tem mais pontos. **Empate: vence quem completou seu lado primeiro** (`firstToComplete`).
 - **Vitória:** 4 pedras quaisquer **ou** 3 pedras vizinhas. A partida termina na hora. Não existe empate: com as 7 pedras resolvidas, alguém tem pelo menos 4.
 
 Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
@@ -27,6 +29,7 @@ Monorepo com pnpm workspaces e Turborepo.
 - `packages/shared`: regras puras, sem I/O, usadas pelos dois lados. **Fonte única das regras.**
   - `deck.ts` (baralho, `HAND_SIZE`, `shuffle`), `createStones.ts` (`STONE_COUNT`, `CARDS_PER_STONE_SIDE`)
   - `checkScore.ts` (bônus e nome da combinação), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`, `findMatchPoints`)
+  - `claimStone.ts` (quando uma pedra pode ser reivindicada), `turn.ts` (onde se pode jogar e de quem é a próxima vez)
   - `protocol.ts` (mensagens, `PlayerView`, `parseClientMessage`), `comboExamples.ts` (exemplos do modal de regras)
 - `apps/worker`: servidor no Cloudflare Workers, com Durable Objects via `partyserver`.
   - `gameEngine.ts`: estado e validação de uma partida, puro e testável
@@ -45,7 +48,7 @@ Não há biblioteca de rotas. `App.tsx` decide pela URL: `?room=<id>` abre a sal
 
 1. O cliente abre um WebSocket em `/parties/game-room/<sala>` e envia `join` com seu `playerId` (UUID no `localStorage`).
 2. O primeiro a entrar recebe `top`, o segundo `bottom`; com os dois, as cartas são distribuídas. O mesmo `playerId` recupera o assento. Um terceiro recebe `room-full`.
-3. O cliente envia `placeCard` ou `rematch`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
+3. O cliente envia `placeCard`, `claimStone` ou `rematch`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
 4. O cliente só desenha a última `PlayerView`; não há atualização otimista.
 
 Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
@@ -69,7 +72,8 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - Animações usam `m.*` de `motion/react-m`, dentro de `BoardMotion`; `motion.*` lança erro (`strict`). A carta jogada voa da mão até a pedra (`cardOrigin.ts`); a do oponente sai da mão virada no topo, e a comprada sai do baralho (`anchors.ts`).
 - Jogar são dois toques: carta (`useCardSelection`) e depois pedra (`StoneColumn`), iguais nos dois modos. Não há arraste, de propósito: funciona mal no celular.
 - `side` (`up`/`down`) é onde algo é desenhado; `player` (`top`/`bottom`) é o assento. As peças visuais só conhecem `side`.
-- Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` desliza para o vencedor. Os atrasos são coordenados; mudou um, reveja os outros.
+- Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` desliza para o vencedor. Os atrasos são coordenados (`settleDelay.ts`); mudou um, reveja os outros. Pedra reivindicada se move na hora.
+- `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.
 
 ## Modo local
@@ -118,4 +122,4 @@ O modal de regras e a Home leem as constantes de `shared`; não escreva esses n�
 - A cor `yellow` aparece **violeta** na tela (`CardFace.tsx`).
 - `pnpm lint` não verifica nada: o ESLint não está instalado.
 - Tailwind 4 ainda usa `tailwind.config.js`, carregado por `@config` em `index.css`.
-- `react-confetti`, `motion` e as páginas `Room` e `Board` são carregados sob demanda; mantenha-os fora do bundle da Home.
+- `motion` e as páginas `Room` e `Board` são carregados sob demanda; mantenha-os fora do bundle da Home.

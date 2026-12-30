@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import type { Card } from '@shared/card'
+import { findClaimableStones } from '@shared/claimStone'
 import { findMatchPoints } from '@shared/winCondition'
 import { useBoard } from '../BoardContext/useBoard'
 import { StoneColumn } from '../../../../components/StoneColumn'
@@ -18,7 +20,11 @@ type CenterBoardProps = {
 }
 
 export function CenterBoard({ selectedCard, takeSelected }: CenterBoardProps) {
-  const { stones, turnPlayer, handlePlaceCardOnStone, canPlaceOn } = useBoard()
+  const { stones, turnPlayer, winner, handlePlaceCardOnStone, handleClaimStone, canPlaceOn } = useBoard()
+  const claimable = useMemo(
+    () => (winner ? [] : findClaimableStones(stones, turnPlayer)),
+    [winner, stones, turnPlayer],
+  )
   const topMatchPoints = findMatchPoints(stones, 'top')
   const bottomMatchPoints = findMatchPoints(stones, 'bottom')
 
@@ -35,6 +41,8 @@ export function CenterBoard({ selectedCard, takeSelected }: CenterBoardProps) {
             ownerLabel={stone.winner?.toUpperCase() ?? ''}
             target={selectedCard && canPlaceOn(index, turnPlayer) ? claimSideOf(turnPlayer) : null}
             isDecisiveFor={{ up: topMatchPoints.includes(index), down: bottomMatchPoints.includes(index) }}
+            claimableBy={claimable.includes(index) ? claimSideOf(turnPlayer) : null}
+            onClaim={() => handleClaimStone(turnPlayer, index)}
             onPlay={() => {
               const card = takeSelected()
               if (card) handlePlaceCardOnStone(turnPlayer, index, card)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findMatchPoints, findWinner, STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from './winCondition'
+import { findMatchPoints, findWinner, findWinReason, STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from './winCondition'
 import { createStones } from './createStones'
 import { Player } from './player'
 import { Stone } from './stone'
@@ -112,5 +112,12 @@ describe('findMatchPoints', () => {
 
   it('is empty once the match is decided', () => {
     expect(findMatchPoints(board('ttt.b..'), 'top')).toEqual([])
+  })
+})
+
+describe('findWinReason', () => {
+  it('tells a run from a total', () => {
+    expect(findWinReason(board('.ttt...'), 'top')).toBe('adjacent')
+    expect(findWinReason(board('tt.t.t.'), 'top')).toBe('total')
   })
 })

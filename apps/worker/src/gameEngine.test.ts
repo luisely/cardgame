@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { GameEngine } from './gameEngine'
 import { Card } from '@shared/card'
+import { reducer } from '@shared/stoneReducer'
+import { deck } from '@shared/deck'
+import type { Seat } from '@shared/protocol'
+import type { Stone } from '@shared/stone'
 import { STONE_COUNT } from '@shared/createStones'
 import { STONES_TO_WIN } from '@shared/winCondition'
 
@@ -252,5 +256,95 @@ describe('GameEngine snapshot/restore', () => {
     expect(restored.viewFor('top')).toEqual(engine.viewFor('top'))
     expect(restored.viewFor('bottom')).toEqual(engine.viewFor('bottom'))
     expect(playNext(restored)).toEqual({ ok: true })
+  })
+})
+
+describe('GameEngine.claimStone', () => {
+  const put = (stones: Stone[], stoneIndex: number, player: Seat, ids: string[]) =>
+    ids.reduce((current, id) => {
+      const card = deck.find((c) => c.id === id)!
+      return reducer(current, { type: 'ADD_CARD', payload: { stoneIndex, card, player } })
+    }, stones)
+
+  /** A running match with the given board, resumed from storage as the server would. */
+  function matchWith(edit: (stones: Stone[]) => Stone[], turn: Seat = 'top') {
+    const snapshot = seatedGame().snapshot()
+    const engine = new GameEngine(identity)
+    engine.restore({ ...snapshot, turn, stones: edit(snapshot.stones) })
+    return engine
+  }
+
+  const unbeatable = (stoneIndex: number) => (stones: Stone[]) =>
+    put(stones, stoneIndex, 'top', ['7green', '8green', '9green'])
+
+  const own = (stones: Stone[], owners: Record<number, Seat>) =>
+    stones.map((stone, index) => ({ ...stone, winner: owners[index] ?? stone.winner }))
+
+  it('takes the stone and keeps the turn, so a card can still be played', () => {
+    const engine = matchWith(unbeatable(0))
+    expect(engine.claimStone(P1, 0)).toEqual({ ok: true })
+
+    const view = engine.viewFor('top')
+    expect(view.stones[0].winner).toBe('top')
+    expect(view.turn).toBe('top')
+    expect(view.myHand).toHaveLength(6)
+    expect(engine.placeCard(P1, 1, '1red')).toEqual({ ok: true })
+    expect(engine.turn).toBe('bottom')
+  })
+
+  it('refuses a claim the table does not prove', () => {
+    const engine = matchWith((stones) => put(stones, 0, 'top', ['1green', '3zinc', '5orange']))
+    expect(engine.claimStone(P1, 0)).toEqual({ ok: false, error: 'cannot-claim' })
+    expect(engine.viewFor('top').stones[0].winner).toBeNull()
+  })
+
+  it('does not count a card in the claimer\'s own hand as seen', () => {
+    // Top holds 1red..6red. Only the 6red would save bottom.
+    const threeOfAKind = (stones: Stone[]) =>
+      put(put(stones, 0, 'top', ['4green', '4zinc', '4orange']), 0, 'bottom', ['7red', '8red'])
+    const withNineSeen = (stones: Stone[]) => put(threeOfAKind(stones), 1, 'bottom', ['9red'])
+
+    const engine = matchWith(withNineSeen)
+    expect(engine.claimStone(P1, 0)).toEqual({ ok: false, error: 'cannot-claim' })
+    expect(matchWith((s) => put(withNineSeen(s), 2, 'top', ['6red'])).claimStone(P1, 0)).toEqual({ ok: true })
+  })
+
+  it('refuses out of turn, strangers and unknown stones', () => {
+    const engine = matchWith(unbeatable(0), 'bottom')
+    expect(engine.claimStone(P1, 0)).toEqual({ ok: false, error: 'not-your-turn' })
+    expect(engine.claimStone('stranger', 0)).toEqual({ ok: false, error: 'not-in-room' })
+    expect(engine.claimStone(P2, 99)).toEqual({ ok: false, error: 'invalid-stone' })
+  })
+
+  it('closes the stone to the opponent', () => {
+    const engine = matchWith(unbeatable(0))
+    engine.claimStone(P1, 0)
+    engine.placeCard(P1, 1, '1red')
+    expect(engine.placeCard(P2, 0, '1blue')).toEqual({ ok: false, error: 'stone-claimed' })
+  })
+
+  it('ends the match when it gives the winning stone, and forgives a double tap', () => {
+    const engine = matchWith((stones) => own(unbeatable(2)(stones), { 0: 'top', 1: 'top' }))
+    expect(engine.claimStone(P1, 2)).toEqual({ ok: true })
+    expect(engine.phase).toBe('finished')
+    expect(engine.winner()).toBe('top')
+    expect(engine.claimStone(P1, 2)).toEqual({ ok: true })
+  })
+
+  it('lets the opponent play again while the other player has nowhere to play', () => {
+    const engine = matchWith(
+      (stones) =>
+        put(own(stones, { 0: 'top', 1: 'bottom', 2: 'top', 3: 'bottom', 4: 'top', 5: 'bottom' }), 6, 'top', [
+          '1green',
+          '3zinc',
+          '5orange',
+        ]),
+      'bottom',
+    )
+    expect(engine.placeCard(P2, 6, '1blue')).toEqual({ ok: true })
+    expect(engine.turn).toBe('bottom')
+    expect(engine.placeCard(P2, 6, '2blue')).toEqual({ ok: true })
+    expect(engine.placeCard(P2, 6, '9red')).toEqual({ ok: true })
+    expect(engine.phase).toBe('finished')
   })
 })

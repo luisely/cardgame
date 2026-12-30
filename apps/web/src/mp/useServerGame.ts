@@ -11,6 +11,7 @@ export type ServerGame = {
   status: ConnectionStatus
   error: GameErrorCode | null
   placeCard: (stoneIndex: number, cardId: string) => void
+  claimStone: (stoneIndex: number) => void
   rematch: () => void
 }
 
@@ -78,9 +79,13 @@ export function useServerGame(room: string): ServerGame {
     socketRef.current?.send(JSON.stringify({ type: 'placeCard', stoneIndex, cardId } satisfies ClientMessage))
   }, [])
 
+  const claimStone = useCallback((stoneIndex: number) => {
+    socketRef.current?.send(JSON.stringify({ type: 'claimStone', stoneIndex } satisfies ClientMessage))
+  }, [])
+
   const rematch = useCallback(() => {
     socketRef.current?.send(JSON.stringify({ type: 'rematch' } satisfies ClientMessage))
   }, [])
 
-  return { view, status, error: error?.code ?? null, placeCard, rematch }
+  return { view, status, error: error?.code ?? null, placeCard, claimStone, rematch }
 }

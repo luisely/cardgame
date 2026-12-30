@@ -101,6 +101,54 @@ body {
   opacity: 1;
 }
 
+/*
+ * Victory burst. Sideways and vertical motion sit on nested elements so each keeps its own
+ * easing, which is what turns two straight moves into an arc.
+ */
+.burst-drift,
+.burst-fall {
+  position: absolute;
+  animation-duration: var(--burst-time);
+  animation-delay: var(--burst-delay);
+  animation-fill-mode: both;
+}
+
+.burst-drift {
+  animation-name: burst-drift;
+  animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+}
+
+.burst-fall {
+  animation-name: burst-fall;
+}
+
+@keyframes burst-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--burst-x)); }
+}
+
+@keyframes burst-fall {
+  0% { transform: translateY(0) scale(0); opacity: 1; animation-timing-function: cubic-bezier(0.1, 0.8, 0.4, 1); }
+  30% { transform: translateY(var(--burst-up)) scale(1) rotate(calc(var(--burst-spin) * 0.3)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  85% { opacity: 1; }
+  100% { transform: translateY(65vh) scale(1) rotate(var(--burst-spin)); opacity: 0; }
+}
+
+/* Slow beams behind the title, in the colour of the winner. */
+.result-rays {
+  position: absolute;
+  width: 170vmax;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(currentColor 0deg 9deg, transparent 9deg 30deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 42%);
+  opacity: 0.16;
+  animation: result-rays 60s linear infinite;
+}
+
+@keyframes result-rays {
+  to { transform: rotate(360deg); }
+}
+
 .btn-buy {
   @apply
   italic flex items-center gap-2

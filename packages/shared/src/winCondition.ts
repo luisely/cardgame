@@ -42,6 +42,11 @@ export function findWinner(stones: Stone[]): Player | '' {
   return ''
 }
 
+/** Which of the two conditions the winner met; a run is named first, as the rarer feat. */
+export function findWinReason(stones: Stone[], winner: Player): 'adjacent' | 'total' {
+  return hasAdjacentRun(stones, winner) ? 'adjacent' : 'total'
+}
+
 /**
  * Indexes of the open stones that would each win the match for this player if claimed
  * next. Empty when no single stone is enough, or when the match is already decided.

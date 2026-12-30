@@ -9,11 +9,18 @@ const CARDS_TO_RESOLVE_STONE = CARDS_PER_STONE_SIDE * 2
 
 export type StoneAction =
   | { type: 'ADD_CARD'; payload: { stoneIndex: number; card: Card; player: Player } }
+  | { type: 'CLAIM_STONE'; payload: { stoneIndex: number; player: Player } }
   | { type: 'RESET' }
 
 export const reducer = (state: Stone[], action: StoneAction): Stone[] => {
   if (action.type === 'RESET') {
     return createStones()
+  }
+
+  if (action.type === 'CLAIM_STONE') {
+    return produce(state, (draft) => {
+      draft[action.payload.stoneIndex].winner = action.payload.player
+    })
   }
 
   return produce(state, (draft) => {

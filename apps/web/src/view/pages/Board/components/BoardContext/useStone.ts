@@ -11,6 +11,10 @@ export function useStone() {
     dispatch({ type: 'ADD_CARD', payload: { stoneIndex, card, player } })
   }, [])
 
+  const claimStone = useCallback((stoneIndex: number, player: Player) => {
+    dispatch({ type: 'CLAIM_STONE', payload: { stoneIndex, player } })
+  }, [])
+
   const resetStones = useCallback(() => {
     dispatch({ type: 'RESET' })
   }, [])
@@ -18,6 +22,7 @@ export function useStone() {
   return {
     stones,
     addCardToStone,
+    claimStone,
     resetStones,
   }
 }

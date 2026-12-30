@@ -5,7 +5,7 @@ import { CardSymbol } from './CardSymbol'
 
 // Neighbouring hues differ in lightness too: orange next to red, and grey next to both the
 // board and the faded cards of a lost side.
-const colorVariants: Record<CardColor, string> = {
+export const colorVariants: Record<CardColor, string> = {
   blue: 'bg-blue-700 text-white',
   yellow: 'bg-violet-700 text-white',
   green: 'bg-green-700 text-white',

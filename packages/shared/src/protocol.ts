@@ -25,6 +25,7 @@ export type PlayerView = {
 export type ClientMessage =
   | { type: 'join'; playerId: string }
   | { type: 'placeCard'; stoneIndex: number; cardId: string }
+  | { type: 'claimStone'; stoneIndex: number }
   | { type: 'rematch' }
 
 /** Why the server refused a message. Codes, not text: the client owns the wording. */
@@ -36,6 +37,8 @@ export type GameErrorCode =
   | 'not-your-turn'
   | 'invalid-stone'
   | 'stone-full'
+  | 'stone-claimed'
+  | 'cannot-claim'
   | 'card-not-in-hand'
   | 'opponent-away'
 
@@ -44,6 +47,9 @@ export type ServerMessage =
   | { type: 'error'; code: GameErrorCode }
 
 const MAX_PLAYER_ID_LENGTH = 64
+
+const isStoneIndex = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < STONE_COUNT
 
 /** Validates a raw client frame. Anything malformed yields null and must be ignored. */
 export function parseClientMessage(raw: string): ClientMessage | null {
@@ -61,9 +67,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof playerId !== 'string' || !playerId || playerId.length > MAX_PLAYER_ID_LENGTH) return null
       return { type, playerId }
     case 'placeCard':
-      if (typeof stoneIndex !== 'number' || !Number.isInteger(stoneIndex)) return null
-      if (stoneIndex < 0 || stoneIndex >= STONE_COUNT || typeof cardId !== 'string') return null
+      if (!isStoneIndex(stoneIndex) || typeof cardId !== 'string') return null
       return { type, stoneIndex, cardId }
+    case 'claimStone':
+      if (!isStoneIndex(stoneIndex)) return null
+      return { type, stoneIndex }
     case 'rematch':
       return { type }
     default:

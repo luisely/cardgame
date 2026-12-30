@@ -1,20 +1,10 @@
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act } from 'react'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { createStones } from '@shared/createStones'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
-import { ConfettiComp } from '../../components/ConfettiComp'
 import { GameBoard } from './GameBoard'
-
-vi.mock('react-confetti', () => ({ default: () => <div data-testid="confetti-particles" /> }))
-
-// The particles are lazy-loaded; resolve the chunk once so the tests can assert synchronously.
-beforeAll(async () => {
-  render(<ConfettiComp message="warm-up" />)
-  await screen.findByTestId('confetti-particles')
-  cleanup()
-})
 
 afterEach(cleanup)
 
@@ -42,7 +32,7 @@ function finished(seat: Player, winner: Player, overrides: Partial<PlayerView> =
 
 function renderBoard(view: PlayerView, onRematch = vi.fn(), isOnline = true) {
   const result = render(
-    <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onRematch={onRematch} />,
+    <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onClaim={vi.fn()} onRematch={onRematch} />,
   )
   return { ...result, onRematch }
 }
@@ -124,7 +114,7 @@ describe('GameBoard rematch button', () => {
       act(() => vi.advanceTimersByTime(REMATCH_DELAY_MS))
       expect(rematchButton()).not.toBeNull()
 
-      rerender(<GameBoard view={makeView()} isOnline onPlace={vi.fn()} onRematch={vi.fn()} />)
+      rerender(<GameBoard view={makeView()} isOnline onPlace={vi.fn()} onClaim={vi.fn()} onRematch={vi.fn()} />)
       expect(rematchButton()).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -157,7 +147,7 @@ describe('GameBoard playing a card', () => {
 
   function renderHand(overrides: Partial<PlayerView> = {}) {
     const onPlace = vi.fn()
-    const board = (view: PlayerView) => <GameBoard view={view} isOnline onPlace={onPlace} onRematch={vi.fn()} />
+    const board = (view: PlayerView) => <GameBoard view={view} isOnline onPlace={onPlace} onClaim={vi.fn()} onRematch={vi.fn()} />
     const { rerender } = render(board(makeView({ myHand: hand, ...overrides })))
     return { onPlace, update: (next: Partial<PlayerView>) => rerender(board(makeView({ myHand: hand, ...next }))) }
   }
@@ -242,6 +232,47 @@ describe('GameBoard stone results', () => {
   })
 })
 
+describe('GameBoard claiming a stone', () => {
+  const run = [7, 8, 9].map((n) => ({ id: `${n}red`, cardValue: n, color: 'red' as const }))
+  const claimButtons = () => screen.queryAllByRole('button', { name: /reivindicar a pedra/i })
+
+  function renderClaimable(overrides: Partial<PlayerView> = {}, isOnline = true) {
+    const stones = createStones()
+    stones[3] = { ...stones[3], bottom: { cards: run, points: 524 }, totalCardsStone: 3 }
+    const onClaim = vi.fn()
+    render(
+      <GameBoard
+        view={makeView({ stones, ...overrides })}
+        isOnline={isOnline}
+        onPlace={vi.fn()}
+        onClaim={onClaim}
+        onRematch={vi.fn()}
+      />,
+    )
+    return onClaim
+  }
+
+  it('offers only the stones that can be claimed', () => {
+    const onClaim = renderClaimable()
+    expect(claimButtons()).toHaveLength(1)
+    fireEvent.click(claimButtons()[0])
+    expect(onClaim).toHaveBeenCalledWith(3)
+  })
+
+  it('offers nothing on the opponent\'s turn or while disconnected', () => {
+    renderClaimable({ turn: 'top' })
+    expect(claimButtons()).toHaveLength(0)
+    cleanup()
+    renderClaimable({}, false)
+    expect(claimButtons()).toHaveLength(0)
+  })
+
+  it('never offers the opponent\'s side to me', () => {
+    renderClaimable({ mySeat: 'top', turn: 'top' })
+    expect(claimButtons()).toHaveLength(0)
+  })
+})
+
 describe('GameBoard score', () => {
   const claimed = (winners: Record<number, Player>) =>
     createStones().map((stone, index) => ({ ...stone, winner: winners[index] ?? null }))
@@ -266,24 +297,17 @@ describe('GameBoard score', () => {
 })
 
 describe('GameBoard end of match', () => {
-  it('celebrates only for the winner', () => {
+  // The overlay has its own tests; here only the header, which stays after it is gone.
+  it('tells each player their own result', () => {
     renderBoard(finished('bottom', 'bottom'))
-    // Announced twice on purpose: in the header status and in the overlay banner.
-    expect(screen.getAllByText(/VOCÊ VENCEU/)).toHaveLength(2)
-    expect(screen.queryByText(/VOCÊ PERDEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).not.toBeNull()
-  })
-
-  it('announces the loss without particles', () => {
+    expect(screen.getByText(/VOCÊ VENCEU/)).not.toBeNull()
+    cleanup()
     renderBoard(finished('bottom', 'top'))
-    expect(screen.getAllByText(/VOCÊ PERDEU/)).toHaveLength(2)
-    expect(screen.queryByText(/VOCÊ VENCEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).toBeNull()
+    expect(screen.getByText(/VOCÊ PERDEU/)).not.toBeNull()
   })
 
-  it('shows neither banner nor particles mid-match', () => {
+  it('announces nothing mid-match', () => {
     renderBoard(makeView())
     expect(screen.queryByText(/VOCÊ VENCEU|VOCÊ PERDEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).toBeNull()
   })
 })

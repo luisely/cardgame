@@ -48,6 +48,9 @@ export class GameRoom extends Server<Env> {
       case 'placeCard':
         this.handleAction(connection, (playerId) => this.engine.placeCard(playerId, msg.stoneIndex, msg.cardId))
         break
+      case 'claimStone':
+        this.handleAction(connection, (playerId) => this.engine.claimStone(playerId, msg.stoneIndex))
+        break
       case 'rematch':
         this.handleAction(connection, (playerId) => this.engine.rematch(playerId))
         break

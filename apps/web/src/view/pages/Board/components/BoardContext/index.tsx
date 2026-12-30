@@ -4,7 +4,8 @@ import { Card } from '@shared/card'
 import { Player } from '@shared/player'
 import { Stone } from '@shared/stone'
 import { deck, HAND_SIZE, shuffle } from '@shared/deck'
-import { CARDS_PER_STONE_SIDE } from '@shared/createStones'
+import { reducer } from '@shared/stoneReducer'
+import { isOpenFor, turnAfterClaiming, turnAfterPlacing } from '@shared/turn'
 import { findWinner } from '@shared/winCondition'
 import { useStone } from './useStone'
 
@@ -29,7 +30,6 @@ interface BoardContextProps {
   turnPlayer: Player
   playersCards: PlayerCards
   isRulesModalOpen: boolean
-  changeTurnPlayer(): void
   openRulesModal(): void
   closeRulesModal(): void
   startNewGame(): void
@@ -38,6 +38,7 @@ interface BoardContextProps {
   canPlaceOn(stoneIndex: number, player: Player): boolean
   addCardToStone(stoneIndex: number, card: Card, player: Player): void
   handlePlaceCardOnStone(player: Player, stoneIndex: number, card: Card): void
+  handleClaimStone(player: Player, stoneIndex: number): void
 }
 
 export const BoardContext = createContext({} as BoardContextProps)
@@ -56,17 +57,13 @@ function dealGame(): GameState {
 }
 
 export function BoardProvider({ children }: { children: React.ReactNode }) {
-  const { stones, addCardToStone, resetStones } = useStone()
+  const { stones, addCardToStone, claimStone, resetStones } = useStone()
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false)
   const [turnPlayer, setTurnPlayer] = useState<Player>('top')
   const [game, setGame] = useState<GameState>(dealGame)
 
   const openRulesModal = useCallback(() => setIsRulesModalOpen(true), [])
   const closeRulesModal = useCallback(() => setIsRulesModalOpen(false), [])
-
-  const changeTurnPlayer = useCallback(() => {
-    setTurnPlayer((prev) => (prev === 'top' ? 'bottom' : 'top'))
-  }, [])
 
   const getNewCard = useCallback((player: Player) => {
     setGame((prev) =>
@@ -98,8 +95,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
     (stoneIndex: number, player: Player) => {
       if (winner) return false
       if (turnPlayer !== player) return false
-      if (stones[stoneIndex][player].cards.length === CARDS_PER_STONE_SIDE) return false
-      return true
+      return isOpenFor(stones[stoneIndex], player)
     },
     [stones, turnPlayer, winner],
   )
@@ -109,9 +105,21 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       addCardToStone(stoneIndex, card, player)
       removeCardFromPlayer(player)(card)
       getNewCard(player)
-      changeTurnPlayer()
+      // Whose turn is next depends on the board this play leaves behind.
+      const nextStones = reducer(stones, { type: 'ADD_CARD', payload: { stoneIndex, card, player } })
+      setTurnPlayer(turnAfterPlacing(nextStones, player))
     },
-    [addCardToStone, removeCardFromPlayer, getNewCard, changeTurnPlayer],
+    [stones, addCardToStone, removeCardFromPlayer, getNewCard],
+  )
+
+  /** Callers offer only valid claims, see findClaimableStones. It does not end the turn. */
+  const handleClaimStone = useCallback(
+    (player: Player, stoneIndex: number) => {
+      claimStone(stoneIndex, player)
+      const nextStones = reducer(stones, { type: 'CLAIM_STONE', payload: { stoneIndex, player } })
+      setTurnPlayer(turnAfterClaiming(nextStones, player))
+    },
+    [stones, claimStone],
   )
 
   const startNewGame = useCallback(() => {
@@ -128,7 +136,6 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       stones,
       turnPlayer,
       isRulesModalOpen,
-      changeTurnPlayer,
       openRulesModal,
       closeRulesModal,
       startNewGame,
@@ -137,6 +144,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       canPlaceOn,
       addCardToStone,
       handlePlaceCardOnStone,
+      handleClaimStone,
     }),
     [
       game,
@@ -144,7 +152,6 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       stones,
       turnPlayer,
       isRulesModalOpen,
-      changeTurnPlayer,
       openRulesModal,
       closeRulesModal,
       startNewGame,
@@ -153,6 +160,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       canPlaceOn,
       addCardToStone,
       handlePlaceCardOnStone,
+      handleClaimStone,
     ],
   )
 

@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import type { Card } from '@shared/card'
 import { findCombo } from '@shared/checkScore'
 import { CARDS_PER_STONE_SIDE } from '@shared/createStones'
+import { settleDelay } from '../motion/settleDelay'
 import { ComboBadge, type SideResult } from './ComboBadge'
 import { PLAYED_CARD_BOX, PlayedCard, type BoardSide } from './PlayedCard'
 import { StoneMarker, type ClaimSide } from './StoneMarker'
@@ -16,9 +17,10 @@ type StoneSideProps = {
   result: SideResult
   /** Whether the selected card would land here. */
   isTarget: boolean
+  delay: number
 }
 
-function StoneSide({ cards, isSameCombo, side, result, isTarget }: StoneSideProps) {
+function StoneSide({ cards, isSameCombo, side, result, isTarget, delay }: StoneSideProps) {
   const isBoardReady = useRef(false)
   useEffect(() => {
     isBoardReady.current = true
@@ -44,7 +46,8 @@ function StoneSide({ cards, isSameCombo, side, result, isTarget }: StoneSideProp
       */}
       <div
         data-lost={result === 'lost'}
-        className="relative transition-opacity duration-500 data-[lost=true]:opacity-40 data-[lost=true]:delay-900"
+        className="relative transition-opacity duration-500 data-[lost=true]:opacity-40"
+        style={{ transitionDelay: `${result === 'lost' ? delay : 0}s` }}
       >
         {/* The empty slots give this box its size, so nothing shifts as cards arrive.
             Opaque, or their overlaps would show up as darker stripes. */}
@@ -83,10 +86,25 @@ type StoneColumnProps = {
   /** Sides that would win the match by claiming this stone. */
   isDecisiveFor: Record<BoardSide, boolean>
   onPlay: () => void
+  /** Side whose player may claim the stone right now, or null. */
+  claimableBy: BoardSide | null
+  onClaim: () => void
 }
 
 /** One stone with both of its sides, drawn by position: seats are up to the caller. */
-export function StoneColumn({ stoneId, up, down, claimedBy, ownerLabel, target, isDecisiveFor, onPlay }: StoneColumnProps) {
+export function StoneColumn({
+  stoneId,
+  up,
+  down,
+  claimedBy,
+  ownerLabel,
+  target,
+  isDecisiveFor,
+  onPlay,
+  claimableBy,
+  onClaim,
+}: StoneColumnProps) {
+  const delay = settleDelay(up.cards.length + down.cards.length)
   const isSameCombo =
     up.cards.length === CARDS_PER_STONE_SIDE &&
     down.cards.length === CARDS_PER_STONE_SIDE &&
@@ -104,9 +122,39 @@ export function StoneColumn({ stoneId, up, down, claimedBy, ownerLabel, target, 
       // where they sit side by side, growing again as the board widens.
       className="group/stone relative grid grid-cols-1 grid-rows-[172px_64px_172px] md:grid-rows-[86px_76px_86px] lg:grid-rows-[102px_76px_102px] xl:grid-rows-[128px_76px_128px] 2xl:grid-rows-[144px_76px_144px] min-[112.5rem]:grid-rows-[164px_76px_164px]"
     >
-      <StoneSide cards={up.cards} isSameCombo={isSameCombo} side="up" result={resultOf('up')} isTarget={target === 'up'} />
-      <StoneMarker stoneId={stoneId} claimedBy={claimedBy} ownerLabel={ownerLabel} isDecisiveFor={isDecisiveFor} />
-      <StoneSide cards={down.cards} isSameCombo={isSameCombo} side="down" result={resultOf('down')} isTarget={target === 'down'} />
+      <StoneSide
+        cards={up.cards}
+        isSameCombo={isSameCombo}
+        side="up"
+        result={resultOf('up')}
+        isTarget={target === 'up'}
+        delay={delay}
+      />
+      <StoneMarker stoneId={stoneId} claimedBy={claimedBy} ownerLabel={ownerLabel} isDecisiveFor={isDecisiveFor} delay={delay} />
+      <StoneSide
+        cards={down.cards}
+        isSameCombo={isSameCombo}
+        side="down"
+        result={resultOf('down')}
+        isTarget={target === 'down'}
+        delay={delay}
+      />
+
+      {claimableBy && (
+        // The stone itself is the button; the tag says so, on the side it would move to.
+        <button
+          type="button"
+          onClick={onClaim}
+          aria-label={`Reivindicar a pedra ${stoneId}`}
+          data-side={claimableBy}
+          className="group/claim absolute inset-x-0 top-1/2 h-16 md:h-19 -translate-y-1/2 z-10 flex items-end data-[side=up]:items-start justify-center rounded-md touch-manipulation focus-visible:outline-2 focus-visible:outline-emerald-400"
+        >
+          <span className="rounded-full px-1.5 py-1 md:px-2.5 text-[10px] md:text-xs leading-none font-semibold tracking-tight whitespace-nowrap text-zinc-950 bg-emerald-400 group-data-[side=up]/claim:bg-amber-400 shadow-md shadow-black/50 animate-contentShow transition-transform group-hover/claim:scale-110">
+            <span className="md:hidden">Pegar</span>
+            <span className="hidden md:inline">Reivindicar</span>
+          </span>
+        </button>
+      )}
 
       {target && (
         // Covers the whole column, not just the side that receives the card: on a phone a
