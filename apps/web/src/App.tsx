@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { modeFromUrl } from './mp/room'
 import { Home } from './view/pages/Home'
 
 // Loaded on demand so the home screen does not ship the animations or the socket client.
@@ -23,7 +24,7 @@ export function App() {
   if (params.get('local') !== null) {
     return (
       <Suspense fallback={<Loading />}>
-        <Board />
+        <Board mode={modeFromUrl()} />
       </Suspense>
     )
   }

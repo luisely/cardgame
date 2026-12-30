@@ -4,15 +4,29 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { createStones } from '@shared/createStones'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
+import type { GameActions } from '../../components/useTurn'
 import { GameBoard } from './GameBoard'
 
 afterEach(cleanup)
 
 const REMATCH_DELAY_MS = 5000
 
+function makeActions(overrides: Partial<GameActions> = {}): GameActions {
+  return {
+    placeCard: vi.fn(),
+    claimStone: vi.fn(),
+    playSpecial: vi.fn(),
+    drawCard: vi.fn(),
+    returnCards: vi.fn(),
+    pass: vi.fn(),
+    ...overrides,
+  }
+}
+
 function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
   return {
     phase: 'playing',
+    mode: 'classic',
     mySeat: 'bottom',
     turn: 'bottom',
     myHand: [],
@@ -21,6 +35,7 @@ function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
     stones: createStones(),
     winner: '',
     opponentConnected: true,
+    special: null,
     ...overrides,
   }
 }
@@ -32,7 +47,7 @@ function finished(seat: Player, winner: Player, overrides: Partial<PlayerView> =
 
 function renderBoard(view: PlayerView, onRematch = vi.fn(), isOnline = true) {
   const result = render(
-    <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onClaim={vi.fn()} onRematch={onRematch} />,
+    <GameBoard view={view} isOnline={isOnline} actions={makeActions()} onRematch={onRematch} />,
   )
   return { ...result, onRematch }
 }
@@ -114,7 +129,7 @@ describe('GameBoard rematch button', () => {
       act(() => vi.advanceTimersByTime(REMATCH_DELAY_MS))
       expect(rematchButton()).not.toBeNull()
 
-      rerender(<GameBoard view={makeView()} isOnline onPlace={vi.fn()} onClaim={vi.fn()} onRematch={vi.fn()} />)
+      rerender(<GameBoard view={makeView()} isOnline actions={makeActions()} onRematch={vi.fn()} />)
       expect(rematchButton()).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -147,7 +162,7 @@ describe('GameBoard playing a card', () => {
 
   function renderHand(overrides: Partial<PlayerView> = {}) {
     const onPlace = vi.fn()
-    const board = (view: PlayerView) => <GameBoard view={view} isOnline onPlace={onPlace} onClaim={vi.fn()} onRematch={vi.fn()} />
+    const board = (view: PlayerView) => <GameBoard view={view} isOnline actions={makeActions({ placeCard: onPlace })} onRematch={vi.fn()} />
     const { rerender } = render(board(makeView({ myHand: hand, ...overrides })))
     return { onPlace, update: (next: Partial<PlayerView>) => rerender(board(makeView({ myHand: hand, ...next }))) }
   }
@@ -244,8 +259,7 @@ describe('GameBoard claiming a stone', () => {
       <GameBoard
         view={makeView({ stones, ...overrides })}
         isOnline={isOnline}
-        onPlace={vi.fn()}
-        onClaim={onClaim}
+        actions={makeActions({ claimStone: onClaim })}
         onRematch={vi.fn()}
       />,
     )
@@ -270,6 +284,31 @@ describe('GameBoard claiming a stone', () => {
   it('never offers the opponent\'s side to me', () => {
     renderClaimable({ mySeat: 'top', turn: 'top' })
     expect(claimButtons()).toHaveLength(0)
+  })
+})
+
+describe('GameBoard stones at risk', () => {
+  const run = [7, 8, 9].map((n) => ({ id: `${n}red`, cardValue: n, color: 'red' as const }))
+  const warnings = () => screen.queryAllByText(/adversário já pode reivindicar a pedra/i)
+
+  function renderThreat(overrides: Partial<PlayerView> = {}) {
+    const stones = createStones()
+    stones[3] = { ...stones[3], top: { cards: run, points: 524 }, totalCardsStone: 3 }
+    renderBoard(makeView({ stones, ...overrides }))
+  }
+
+  it('warns on my turn of what the opponent may claim next', () => {
+    renderThreat()
+    expect(warnings().map((warning) => warning.textContent)).toEqual(['O adversário já pode reivindicar a pedra 4'])
+    expect(screen.queryByRole('button', { name: /reivindicar a pedra/i })).toBeNull()
+  })
+
+  it('says nothing while the opponent plays, nor about my own claims', () => {
+    renderThreat({ turn: 'top' })
+    expect(warnings()).toHaveLength(0)
+    cleanup()
+    renderThreat({ mySeat: 'top', turn: 'top' })
+    expect(warnings()).toHaveLength(0)
   })
 })
 

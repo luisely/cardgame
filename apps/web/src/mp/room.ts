@@ -1,3 +1,5 @@
+import { isGameMode, type GameMode } from '@shared/mode'
+
 /** Long, unguessable room id (no auth, so the link is the secret). */
 export function createRoomId(): string {
   const bytes = new Uint8Array(9)
@@ -14,8 +16,20 @@ export function roomUrl(roomId: string): string {
   return url.toString()
 }
 
-export function goToRoom(roomId: string): void {
-  window.location.assign(roomUrl(roomId))
+/** Mode asked for in the address, set by whoever creates a match. */
+export function modeFromUrl(): GameMode {
+  const mode = new URLSearchParams(window.location.search).get('mode')
+  return isGameMode(mode) ? mode : 'classic'
+}
+
+/**
+ * The mode travels only in the creator's address, never in the invite: the room keeps the
+ * one it was opened with.
+ */
+export function goToRoom(roomId: string, mode: GameMode = 'classic'): void {
+  const url = new URL(roomUrl(roomId))
+  if (mode !== 'classic') url.searchParams.set('mode', mode)
+  window.location.assign(url.toString())
 }
 
 export function goHome(): void {

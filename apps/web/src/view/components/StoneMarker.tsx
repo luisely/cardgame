@@ -1,5 +1,8 @@
 import * as m from 'motion/react-m'
+import type { SpellKind } from '@shared/specialCards'
 import type { BoardSide } from './PlayedCard'
+import { SPECIAL_EFFECTS, SPECIAL_NAMES } from './specialLabels'
+import { SpecialSymbol } from './SpecialSymbol'
 
 /** Which visual side of the board owns the stone, or null while it is unclaimed. */
 export type ClaimSide = 'up' | 'down' | null
@@ -28,6 +31,9 @@ type StoneMarkerProps = {
   ownerLabel: string
   /** Sides that would win the match by claiming it. */
   isDecisiveFor: Record<BoardSide, boolean>
+  spells: SpellKind[]
+  /** Whether a spell could be cast on it now. */
+  isTarget: boolean
   /** Seconds to wait before showing a new owner. */
   delay: number
 }
@@ -37,7 +43,7 @@ type StoneMarkerProps = {
  * carving lights up. Position alone tells the owner, so the colour is only a second cue:
  * green for the lower side (always the viewer online), amber for the upper one.
  */
-export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, delay }: StoneMarkerProps) {
+export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, spells, isTarget, delay }: StoneMarkerProps) {
   const index = Number(stoneId) - 1
   const decisiveFor =
     isDecisiveFor.up && isDecisiveFor.down ? 'both' : isDecisiveFor.up ? 'up' : isDecisiveFor.down ? 'down' : null
@@ -45,9 +51,17 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, del
   return (
     <div
       data-claimed={claimedBy ?? 'none'}
-      className="group/marker relative flex items-center justify-center text-zinc-300 data-[claimed=up]:text-amber-400 data-[claimed=down]:text-emerald-400"
+      // Above the cards it comes to rest on.
+      className="group/marker relative z-1 flex items-center justify-center text-zinc-300 data-[claimed=up]:text-amber-400 data-[claimed=down]:text-emerald-400"
     >
       <span className="sr-only">{claimedBy ? `Pedra ${stoneId}: ${ownerLabel}` : `Pedra ${stoneId}`}</span>
+
+      {isTarget && (
+        <span
+          aria-hidden
+          className="absolute inset-x-0 h-12 md:h-16 rounded-md bg-fuchsia-500/15 outline-1 -outline-offset-1 outline-dashed outline-fuchsia-400/80 transition-colors group-hover/stone:bg-fuchsia-500/35"
+        />
+      )}
 
       {/* The hollow it leaves behind, which makes the shift readable at a glance. */}
       <span
@@ -64,20 +78,33 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, del
         />
       )}
 
-      <m.svg
-        viewBox="0 0 56 64"
+      <m.div
         aria-hidden
-        focusable="false"
         // `initial={false}`: stones already claimed when the board appears stay put.
         initial={false}
         animate={{
-          y: claimedBy === 'up' ? '-30%' : claimedBy === 'down' ? '30%' : '0%',
-          scale: claimedBy ? [1, 1.25, 1] : 1,
+          // Out of its hollow and just over the edge of the owner's cards. It grows, as
+          // a trophy, so the shift is what keeps it short of their values.
+          y: claimedBy === 'up' ? '-43%' : claimedBy === 'down' ? '43%' : '0%',
+          scale: claimedBy ? [1, 1.45, 1.15] : 1,
         }}
         // After the deciding card has landed and its combination has been shown.
         transition={{ duration: 0.5, ease: 'easeInOut', delay: claimedBy ? delay : 0 }}
-        className="relative h-10 md:h-12 overflow-visible"
+        className="relative h-10 md:h-12"
       >
+        {/* Inside the box that moves, so it travels with the stone. */}
+        {claimedBy && (
+          <m.span
+            initial={{ opacity: 0, scale: 0.3 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, ease: 'easeOut', delay: delay + 0.25 }}
+            className="absolute -inset-3 md:-inset-4"
+          >
+            <span className="stone-aura-glow" />
+            <span className="stone-aura-rays" />
+          </m.span>
+        )}
+        <svg viewBox="0 0 56 64" focusable="false" className="relative h-full overflow-visible">
         <defs>
           <linearGradient id={`rock-${stoneId}`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#71717a" />
@@ -117,7 +144,24 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, del
             {stoneId}
           </text>
         </g>
-      </m.svg>
+        </svg>
+      </m.div>
+
+      {/* Beside the stone and not on it, so they stay put when it slides to its owner. */}
+      {spells.map((spell) => (
+        <m.span
+          key={spell}
+          data-spell={spell}
+          title={`${SPECIAL_NAMES[spell]}: ${SPECIAL_EFFECTS[spell]}`}
+          initial={{ scale: 3, opacity: 0, rotate: -120 }}
+          animate={{ scale: 1, opacity: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+          className="absolute left-0 data-[spell=symmetry]:left-auto data-[spell=symmetry]:right-0 xl:left-6 xl:data-[spell=symmetry]:right-6 top-1/2 -mt-2 md:-mt-3 flex size-4 md:size-6 items-center justify-center rounded-full border border-fuchsia-400 bg-zinc-950 text-fuchsia-300 shadow-[0_0_8px_var(--color-fuchsia-500)]"
+        >
+          <span className="sr-only">{SPECIAL_NAMES[spell]}</span>
+          <SpecialSymbol kind={spell} className="w-2.5 md:w-4" />
+        </m.span>
+      ))}
     </div>
   )
 }

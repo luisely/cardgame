@@ -1,25 +1,27 @@
-import { memo } from 'react'
+import type { CSSProperties } from 'react'
 import * as m from 'motion/react-m'
-import { Card } from '@shared/card'
+import type { AnyCard } from '@shared/card'
+import { isSpecial } from '@shared/specialCards'
 import type { BoardSide } from '../../../../components/PlayedCard'
 import { CardButton } from '../../../../components/CardButton'
 import { anchorBox } from '../../../../motion/anchors'
 import { offsetBetween } from '../../../../motion/cardOrigin'
+import type { Turn } from '../../../../components/useTurn'
 import { useCardFlight } from '../../../../motion/useCardFlight'
 
 type HandCardProps = {
-  card: Card
+  card: AnyCard
   index: number
   isDisabled: boolean
   isSelected: boolean
   side: BoardSide
-  onSelect: (card: Card, element: HTMLElement) => void
+  onSelect: (card: AnyCard, element: HTMLElement) => void
 }
 
 /** A card in the hand, which flies out of the deck when it is dealt or drawn. */
 function HandCard({ card, index, ...button }: HandCardProps) {
   const { slotRef, cardRef } = useCardFlight((target) => {
-    const deck = anchorBox('deck')
+    const deck = anchorBox(isSpecial(card) ? 'specialDeck' : 'deck')
     if (!deck) return null
     return {
       from: { ...offsetBetween(deck, target), rotate: 20 },
@@ -45,40 +47,37 @@ function HandCard({ card, index, ...button }: HandCardProps) {
 }
 
 type CardsPlayerProps = {
-  data: Card[]
-  isDisabled: boolean
-  /** Lights the hand up. Not the opposite of disabled: it survives a lost connection. */
-  isTurn: boolean
+  data: AnyCard[]
+  turn: Turn
+  /** Called on every tap, before the card reacts. */
+  onTap?: () => void
   /** Where this hand is drawn. Online it does not follow from the seat. */
   side: BoardSide
-  selectedId: string | undefined
-  onSelect: (card: Card, element: HTMLElement) => void
 }
 
-export const CardsPlayer = memo(function CardsPlayer({
-  data,
-  isDisabled,
-  isTurn,
-  side,
-  selectedId,
-  onSelect,
-}: CardsPlayerProps) {
+export function CardsPlayer({ data, turn, onTap, side }: CardsPlayerProps) {
   return (
     <div
-      data-turn={isTurn}
-      className={`hand ${side === 'up' ? 'hand-up' : ''} flex items-center justify-center gap-1 h-22 md:h-32 w-full`}
+      // Lit on the turn, even while the cards are locked by a lost connection.
+      data-turn={turn.isMyTurn}
+      className={`hand ${side === 'up' ? 'hand-up' : ''} flex items-center justify-center gap-0.5 md:gap-1 h-22 md:h-32 w-full`}
+      // Phones: every card shrinks a little rather than letting the hand overflow.
+      style={{ '--hand-card': `min(3.5rem, calc((100vw - 0.5rem) / ${data.length || 1} - 2px))` } as CSSProperties}
     >
       {data.map((card, index) => (
         <HandCard
           key={card.id}
           card={card}
           index={index}
-          isDisabled={isDisabled}
-          isSelected={card.id === selectedId}
+          isDisabled={!turn.selectableHand.includes(card)}
+          isSelected={turn.selectedIds.includes(card.id)}
           side={side}
-          onSelect={onSelect}
+          onSelect={(tapped, element) => {
+            onTap?.()
+            turn.tapCard(tapped, element)
+          }}
         />
       ))}
     </div>
   )
-})
+}

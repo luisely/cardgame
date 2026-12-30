@@ -10,6 +10,12 @@ describe('parseClientMessage', () => {
     { type: 'placeCard', stoneIndex: 0, cardId: '1red' },
     { type: 'placeCard', stoneIndex: STONE_COUNT - 1, cardId: '1red' },
     { type: 'claimStone', stoneIndex: 0 },
+    { type: 'join', playerId: 'abc', mode: 'special' },
+    { type: 'playSpecial', cardId: 'hermes', move: {} },
+    { type: 'playSpecial', cardId: 'odin', move: { stoneIndex: 0, cardId: '1red', toStoneIndex: 2 } },
+    { type: 'drawCard', deck: 'special' },
+    { type: 'returnCards', cardIds: ['1red', 'odin'] },
+    { type: 'pass' },
     { type: 'rematch' },
   ])('accepts %j', (message) => {
     expect(parse(message)).toEqual(message)
@@ -29,6 +35,15 @@ describe('parseClientMessage', () => {
     { type: 'placeCard', stoneIndex: -1, cardId: '1red' },
     { type: 'placeCard', stoneIndex: STONE_COUNT, cardId: '1red' },
     { type: 'placeCard', stoneIndex: 0 },
+    { type: 'join', playerId: 'abc', mode: 'chaos' },
+    { type: 'playSpecial', cardId: 'odin' },
+    { type: 'playSpecial', move: {} },
+    { type: 'playSpecial', cardId: 'odin', move: { stoneIndex: STONE_COUNT } },
+    { type: 'playSpecial', cardId: 'odin', move: { stoneIndex: 0, cardId: 3 } },
+    { type: 'drawCard', deck: 'discard' },
+    { type: 'returnCards', cardIds: '1red' },
+    { type: 'returnCards', cardIds: [1, 2] },
+    { type: 'returnCards', cardIds: ['a', 'b', 'c', 'd'] },
     { type: 'claimStone' },
     { type: 'claimStone', stoneIndex: STONE_COUNT },
   ])('rejects %j', (message) => {

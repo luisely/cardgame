@@ -2,9 +2,14 @@ import type { Card } from '@shared/card'
 import { COMBO_EXAMPLES } from '@shared/comboExamples'
 import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
 import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
+import { SPECIAL_HAND_SIZE } from '@shared/mode'
+import { SPECIAL_DECK } from '@shared/specialCards'
 import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
 import { memo } from 'react'
 import { CardFace } from './CardFace'
+import { EffectText } from './EffectText'
+import { SpecialCardFace } from './SpecialCardFace'
+import { SPECIAL_GROUPS, SPECIAL_NAMES, SPECIAL_THEMES } from './specialLabels'
 import { COMBO_LABELS } from './comboLabels'
 import { Modal } from './Modal'
 
@@ -95,6 +100,10 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
               <b className="text-white">reivindicar a pedra</b> na sua vez, antes de jogar a carta. Ela fica fechada, e
               quem não tiver onde jogar passa a vez.
             </p>
+            <p className="text-white/80">
+              O aviso <b className="text-white">em risco</b> marca, na sua vez, as pedras que o oponente já pode
+              reivindicar.
+            </p>
           </section>
 
           <section className="flex flex-col gap-3">
@@ -135,6 +144,57 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
           <p className="text-xs text-zinc-500">
             Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
           </p>
+        </section>
+
+        <section className="flex flex-col gap-3 xl:col-span-2">
+          <SectionTitle>Modo com cartas especiais</SectionTitle>
+          <ul className="list-disc pl-5 flex flex-col gap-1.5 text-white/80 marker:text-emerald-500">
+            <li>
+              São <b className="text-white">{SPECIAL_HAND_SIZE} cartas na mão</b> e um segundo baralho, com{' '}
+              {SPECIAL_DECK.length} cartas especiais. Depois de jogar, você escolhe de qual comprar.
+            </li>
+            <li>
+              Você só pode estar <b className="text-white">uma carta especial à frente</b> do oponente.
+            </li>
+            <li>
+              A pedra completa <b className="text-white">não se resolve sozinha</b>: quem está ganhando a reivindica no
+              início da sua vez. Até lá, o outro lado ainda pode reagir.
+            </li>
+            <li>
+              Sem carta normal para jogar? Você pode <b className="text-white">passar a vez</b>. Se os dois passarem
+              seguidos, as pedras abertas são decididas como estão.
+            </li>
+          </ul>
+          <div className="grid gap-4 xl:grid-cols-3">
+            {SPECIAL_GROUPS.map((group) => (
+              <div key={group.title} className="flex flex-col gap-2">
+                <h4 className="text-sm font-semibold">{group.title}</h4>
+                <p className="text-xs text-zinc-400">{group.description}</p>
+                <ul className="flex flex-col gap-2">
+                  {group.kinds.map((kind) => {
+                    const copies = SPECIAL_DECK.filter((card) => card.special === kind).length
+                    return (
+                      <li
+                        key={kind}
+                        className={`flex items-center gap-3 rounded-md border bg-linear-to-r to-zinc-950/40 p-2 ${SPECIAL_THEMES[kind].panel}`}
+                      >
+                        <div aria-hidden className="w-9 h-12 md:w-10 md:h-14 shrink-0">
+                          <SpecialCardFace kind={kind} />
+                        </div>
+                        <p className="min-w-0 text-sm leading-snug text-white/70">
+                          <b className={`block ${SPECIAL_THEMES[kind].accent}`}>
+                            {SPECIAL_NAMES[kind]}
+                            {copies > 1 && ` (${copies})`}
+                          </b>
+                          <EffectText kind={kind} />
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </Modal>

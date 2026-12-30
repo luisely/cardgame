@@ -1,167 +1,63 @@
-import { produce } from 'immer'
 import React, { createContext, useCallback, useMemo, useState } from 'react'
-import { Card } from '@shared/card'
-import { Player } from '@shared/player'
-import { Stone } from '@shared/stone'
-import { deck, HAND_SIZE, shuffle } from '@shared/deck'
-import { reducer } from '@shared/stoneReducer'
-import { isOpenFor, turnAfterClaiming, turnAfterPlacing } from '@shared/turn'
-import { findWinner } from '@shared/winCondition'
-import { useStone } from './useStone'
+import { GameEngine } from '@shared/gameEngine'
+import type { GameMode } from '@shared/mode'
+import type { Player } from '@shared/player'
+import type { PlayerView } from '@shared/protocol'
+import type { GameActions } from '../../../../components/useTurn'
 
-export type PlayerCards = {
-  top: Card[]
-  bottom: Card[]
-}
-
-export type RemoveCardFromPlayerProps = (player: Player) => (cardToBeRemoved: Card) => void
-
-type Winner = Player | ''
-
-type GameState = {
-  deck: Card[]
-  players: PlayerCards
-}
+type Views = Record<Player, PlayerView>
 
 interface BoardContextProps {
-  deck: Card[]
-  winner: Winner
-  stones: Stone[]
-  turnPlayer: Player
-  playersCards: PlayerCards
+  /** The match as each player sees it. Both hands are open on this screen. */
+  views: Views
+  /** Whatever is done here is done by the player whose turn it is. */
+  actions: GameActions
+  startNewGame(): void
   isRulesModalOpen: boolean
   openRulesModal(): void
   closeRulesModal(): void
-  startNewGame(): void
-  getNewCard(player: Player): void
-  removeCardFromPlayer: RemoveCardFromPlayerProps
-  canPlaceOn(stoneIndex: number, player: Player): boolean
-  addCardToStone(stoneIndex: number, card: Card, player: Player): void
-  handlePlaceCardOnStone(player: Player, stoneIndex: number, card: Card): void
-  handleClaimStone(player: Player, stoneIndex: number): void
 }
 
 export const BoardContext = createContext({} as BoardContextProps)
 
-const byCardValue = (a: Card, b: Card) => a.cardValue - b.cardValue
-
-function dealGame(): GameState {
-  const shuffled = shuffle(deck)
-  return {
-    players: {
-      top: shuffled.slice(0, HAND_SIZE).sort(byCardValue),
-      bottom: shuffled.slice(HAND_SIZE, HAND_SIZE * 2).sort(byCardValue),
-    },
-    deck: shuffled.slice(HAND_SIZE * 2),
-  }
+/** The engine wants an id per player; with both at the same screen, the seat will do. */
+function createLocalGame(mode: GameMode) {
+  const engine = new GameEngine()
+  engine.join('top', mode)
+  engine.join('bottom')
+  return engine
 }
 
-export function BoardProvider({ children }: { children: React.ReactNode }) {
-  const { stones, addCardToStone, claimStone, resetStones } = useStone()
+const viewsOf = (engine: GameEngine): Views => ({ top: engine.viewFor('top'), bottom: engine.viewFor('bottom') })
+
+/** Runs the same engine as the server, in the browser: the rules of a turn live only there. */
+export function BoardProvider({ mode, children }: { mode: GameMode; children: React.ReactNode }) {
+  const [engine] = useState(() => createLocalGame(mode))
+  const [views, setViews] = useState(() => viewsOf(engine))
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false)
-  const [turnPlayer, setTurnPlayer] = useState<Player>('top')
-  const [game, setGame] = useState<GameState>(dealGame)
 
   const openRulesModal = useCallback(() => setIsRulesModalOpen(true), [])
   const closeRulesModal = useCallback(() => setIsRulesModalOpen(false), [])
 
-  const getNewCard = useCallback((player: Player) => {
-    setGame((prev) =>
-      produce(prev, (draft) => {
-        if (draft.deck.length < 1) return
-        const pickedCard = draft.deck.shift()!
-        draft.players[player].push(pickedCard)
-        draft.players[player].sort(byCardValue)
-      }),
-    )
-  }, [])
-
-  const removeCardFromPlayer = useCallback<RemoveCardFromPlayerProps>(
-    (player) => (cardToBeRemoved) => {
-      setGame((prev) =>
-        produce(prev, (draft) => {
-          draft.players[player] = draft.players[player].filter((card) => card.id !== cardToBeRemoved.id)
-        }),
-      )
-    },
-    [],
-  )
-
-  // winner is fully derived from the stones, so we compute it instead of
-  // storing it in state and syncing via an effect. Same rule the server enforces.
-  const winner = useMemo<Winner>(() => findWinner(stones), [stones])
-
-  const canPlaceOn = useCallback(
-    (stoneIndex: number, player: Player) => {
-      if (winner) return false
-      if (turnPlayer !== player) return false
-      return isOpenFor(stones[stoneIndex], player)
-    },
-    [stones, turnPlayer, winner],
-  )
-
-  const handlePlaceCardOnStone = useCallback(
-    (player: Player, stoneIndex: number, card: Card) => {
-      addCardToStone(stoneIndex, card, player)
-      removeCardFromPlayer(player)(card)
-      getNewCard(player)
-      // Whose turn is next depends on the board this play leaves behind.
-      const nextStones = reducer(stones, { type: 'ADD_CARD', payload: { stoneIndex, card, player } })
-      setTurnPlayer(turnAfterPlacing(nextStones, player))
-    },
-    [stones, addCardToStone, removeCardFromPlayer, getNewCard],
-  )
-
-  /** Callers offer only valid claims, see findClaimableStones. It does not end the turn. */
-  const handleClaimStone = useCallback(
-    (player: Player, stoneIndex: number) => {
-      claimStone(stoneIndex, player)
-      const nextStones = reducer(stones, { type: 'CLAIM_STONE', payload: { stoneIndex, player } })
-      setTurnPlayer(turnAfterClaiming(nextStones, player))
-    },
-    [stones, claimStone],
-  )
-
-  const startNewGame = useCallback(() => {
-    setGame(dealGame())
-    setTurnPlayer('top')
-    resetStones()
-  }, [resetStones])
+  const { actions, startNewGame } = useMemo(() => {
+    const act = (action: () => void) => {
+      action()
+      setViews(viewsOf(engine))
+    }
+    const actions: GameActions = {
+      placeCard: (stoneIndex, cardId) => act(() => engine.placeCard(engine.turn, stoneIndex, cardId)),
+      claimStone: (stoneIndex) => act(() => engine.claimStone(engine.turn, stoneIndex)),
+      playSpecial: (cardId, move) => act(() => engine.playSpecial(engine.turn, cardId, move)),
+      drawCard: (deck) => act(() => engine.drawCard(engine.turn, deck)),
+      returnCards: (cardIds) => act(() => engine.returnCards(engine.turn, cardIds)),
+      pass: () => act(() => engine.pass(engine.turn)),
+    }
+    return { actions, startNewGame: () => act(() => engine.rematch('top')) }
+  }, [engine])
 
   const value = useMemo<BoardContextProps>(
-    () => ({
-      deck: game.deck,
-      playersCards: game.players,
-      winner,
-      stones,
-      turnPlayer,
-      isRulesModalOpen,
-      openRulesModal,
-      closeRulesModal,
-      startNewGame,
-      getNewCard,
-      removeCardFromPlayer,
-      canPlaceOn,
-      addCardToStone,
-      handlePlaceCardOnStone,
-      handleClaimStone,
-    }),
-    [
-      game,
-      winner,
-      stones,
-      turnPlayer,
-      isRulesModalOpen,
-      openRulesModal,
-      closeRulesModal,
-      startNewGame,
-      getNewCard,
-      removeCardFromPlayer,
-      canPlaceOn,
-      addCardToStone,
-      handlePlaceCardOnStone,
-      handleClaimStone,
-    ],
+    () => ({ views, actions, startNewGame, isRulesModalOpen, openRulesModal, closeRulesModal }),
+    [views, actions, startNewGame, isRulesModalOpen, openRulesModal, closeRulesModal],
   )
 
   return <BoardContext.Provider value={value}>{children}</BoardContext.Provider>

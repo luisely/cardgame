@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type PartySocket from 'partysocket'
 import type { ClientMessage, GameErrorCode, PlayerView, ServerMessage } from '@shared/protocol'
+import type { GameActions } from '../view/components/useTurn'
+import { modeFromUrl } from './room'
 import { createGameSocket } from './socket'
 import { getPlayerId } from './playerId'
 
@@ -10,8 +12,7 @@ export type ServerGame = {
   view: PlayerView | null
   status: ConnectionStatus
   error: GameErrorCode | null
-  placeCard: (stoneIndex: number, cardId: string) => void
-  claimStone: (stoneIndex: number) => void
+  actions: GameActions
   rematch: () => void
 }
 
@@ -34,7 +35,7 @@ export function useServerGame(room: string): ServerGame {
     const handleOpen = () => {
       setStatus('open')
       setError(null)
-      send({ type: 'join', playerId }) // (re)claim our seat on connect/reconnect
+      send({ type: 'join', playerId, mode: modeFromUrl() }) // (re)claim our seat on connect/reconnect
     }
     const handleClose = () => setStatus('closed')
     const handleError = () => setStatus('closed')
@@ -75,17 +76,18 @@ export function useServerGame(room: string): ServerGame {
     return () => window.clearTimeout(timeoutId)
   }, [error])
 
-  const placeCard = useCallback((stoneIndex: number, cardId: string) => {
-    socketRef.current?.send(JSON.stringify({ type: 'placeCard', stoneIndex, cardId } satisfies ClientMessage))
+  const { actions, rematch } = useMemo(() => {
+    const send = (message: ClientMessage) => socketRef.current?.send(JSON.stringify(message))
+    const actions: GameActions = {
+      placeCard: (stoneIndex, cardId) => send({ type: 'placeCard', stoneIndex, cardId }),
+      claimStone: (stoneIndex) => send({ type: 'claimStone', stoneIndex }),
+      playSpecial: (cardId, move) => send({ type: 'playSpecial', cardId, move }),
+      drawCard: (deck) => send({ type: 'drawCard', deck }),
+      returnCards: (cardIds) => send({ type: 'returnCards', cardIds }),
+      pass: () => send({ type: 'pass' }),
+    }
+    return { actions, rematch: () => send({ type: 'rematch' }) }
   }, [])
 
-  const claimStone = useCallback((stoneIndex: number) => {
-    socketRef.current?.send(JSON.stringify({ type: 'claimStone', stoneIndex } satisfies ClientMessage))
-  }, [])
-
-  const rematch = useCallback(() => {
-    socketRef.current?.send(JSON.stringify({ type: 'rematch' } satisfies ClientMessage))
-  }, [])
-
-  return { view, status, error: error?.code ?? null, placeCard, claimStone, rematch }
+  return { view, status, error: error?.code ?? null, actions, rematch }
 }

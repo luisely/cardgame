@@ -1,0 +1,527 @@
+import type { AnyCard, Card } from './card'
+import { Stone } from './stone'
+import { DeckKind, GameErrorCode, GamePhase, PlayerView, Seat, TurnStep } from './protocol'
+import { deck as fullDeck, shuffle as defaultShuffle } from './deck'
+import { handSizeOf, type GameMode } from './mode'
+import { canClaimStone, findClaimableStones, otherPlayer as other } from './claimStone'
+import { createStones, isSideComplete } from './createStones'
+import {
+  isDiamond,
+  isNormal,
+  isSameMove,
+  isSpecial,
+  isSpellKind,
+  isWithinSpecialLimit,
+  listSpecialMoves,
+  SPECIAL_DECK,
+  type SpecialCard,
+  type SpecialContext,
+  type SpecialKind,
+  type SpecialMove,
+} from './specialCards'
+import { reducer } from './stoneReducer'
+import { canPlaceFromHand, turnAfterClaiming, turnAfterPlacing } from './turn'
+import { findWinner } from './winCondition'
+
+type Hands = { top: AnyCard[]; bottom: AnyCard[] }
+type Shuffle = <T>(cards: readonly T[]) => T[]
+
+const SEATS: Seat[] = ['top', 'bottom']
+
+/** Cards Hermes draws. All but one of them are then paid back from the hand. */
+export const HERMES_DRAWS = 3
+
+/** Normal cards by value, then the special ones in the order of their deck. */
+const handOrder = (card: AnyCard) =>
+  isNormal(card) ? card.cardValue : 100 + SPECIAL_DECK.findIndex(({ id }) => id === card.id)
+const byHandOrder = (a: AnyCard, b: AnyCard) => handOrder(a) - handOrder(b)
+
+export type ActionResult = { ok: true } | { ok: false; error: GameErrorCode }
+
+const OK: ActionResult = { ok: true }
+const fail = (error: GameErrorCode): ActionResult => ({ ok: false, error })
+
+/** Everything a match with special cards keeps on top of a classic one. */
+type SpecialState = {
+  step: TurnStep
+  pending: { draws: number; returns: number }
+  deck: SpecialCard[]
+  discard: AnyCard[]
+  specialsPlayed: Record<Seat, number>
+  sapphirePlayed: Record<Seat, boolean>
+  passedBy: Seat | null
+  lastSpecial: { seat: Seat; kind: SpecialKind } | null
+}
+
+export type EngineSnapshot = {
+  phase: GamePhase
+  turn: Seat
+  seats: { top: string | null; bottom: string | null }
+  hands: Hands
+  deck: Card[]
+  stones: Stone[]
+  /** Missing from matches saved before the special mode existed: those are classic. */
+  mode?: GameMode
+  special?: SpecialState | null
+}
+
+/**
+ * Authoritative game state for a single match. Pure (no I/O), so it can be unit-tested,
+ * driven by the Durable Object and run in the browser by the local mode. The opponent's
+ * hand and the order of the decks live here and are NEVER exposed through {@link viewFor}.
+ */
+export class GameEngine {
+  phase: GamePhase = 'waiting'
+  turn: Seat = 'top'
+  mode: GameMode = 'classic'
+  private seats: { top: string | null; bottom: string | null } = { top: null, bottom: null }
+  private connected: { top: boolean; bottom: boolean } = { top: false, bottom: false }
+  private hands: Hands = { top: [], bottom: [] }
+  private deck: Card[] = []
+  private stones: Stone[] = createStones()
+  /** Null in the classic mode, and until the cards are dealt. */
+  private special: SpecialState | null = null
+
+  constructor(private readonly shuffle: Shuffle = defaultShuffle) {}
+
+  seatOf(playerId: string): Seat | null {
+    if (this.seats.top === playerId) return 'top'
+    if (this.seats.bottom === playerId) return 'bottom'
+    return null
+  }
+
+  occupiedSeats(): Seat[] {
+    return SEATS.filter((seat) => this.seats[seat] !== null)
+  }
+
+  /**
+   * Assign a seat by arrival order, or reclaim an existing seat (reconnection). Null if the
+   * room is full. The mode is settled by whoever arrives first and never changes after.
+   */
+  join(playerId: string, mode: GameMode = 'classic'): Seat | null {
+    const existing = this.seatOf(playerId)
+    if (existing) {
+      this.connected[existing] = true
+      return existing
+    }
+
+    const free = SEATS.find((seat) => this.seats[seat] === null)
+    if (!free) return null
+
+    if (this.occupiedSeats().length === 0) this.mode = mode
+    this.seats[free] = playerId
+    this.connected[free] = true
+
+    if (this.seats.top && this.seats.bottom && this.phase === 'waiting') {
+      this.deal()
+    }
+    return free
+  }
+
+  setConnected(seat: Seat, value: boolean) {
+    this.connected[seat] = value
+  }
+
+  isConnected(seat: Seat): boolean {
+    return this.connected[seat]
+  }
+
+  private deal() {
+    const handSize = handSizeOf(this.mode)
+    const shuffled = this.shuffle(fullDeck)
+    this.hands = {
+      top: shuffled.slice(0, handSize).sort(byHandOrder),
+      bottom: shuffled.slice(handSize, handSize * 2).sort(byHandOrder),
+    }
+    this.deck = shuffled.slice(handSize * 2)
+    this.special =
+      this.mode === 'special'
+        ? {
+            step: 'play',
+            pending: { draws: 0, returns: 0 },
+            deck: this.shuffle(SPECIAL_DECK),
+            discard: [],
+            specialsPlayed: { top: 0, bottom: 0 },
+            sapphirePlayed: { top: false, bottom: false },
+            passedBy: null,
+            lastSpecial: null,
+          }
+        : null
+    this.stones = createStones()
+    this.turn = 'top'
+    this.phase = 'playing'
+  }
+
+  winner(): '' | Seat {
+    return findWinner(this.stones)
+  }
+
+  placeCard(playerId: string, stoneIndex: number, cardId: string): ActionResult {
+    const refusal = this.refusal(playerId, 'play')
+    if (refusal) return fail(refusal)
+    const seat = this.turn
+
+    const stone = this.stones[stoneIndex]
+    if (!stone) return fail('invalid-stone')
+    if (isSideComplete(stone, seat)) return fail('stone-full')
+    if (stone.winner) return fail('stone-claimed')
+
+    const card = this.hands[seat].filter(isNormal).find((c) => c.id === cardId)
+    if (!card) return fail('card-not-in-hand')
+
+    this.stones = reducer(this.stones, {
+      type: 'ADD_CARD',
+      payload: { stoneIndex, card, player: seat, isManual: this.special !== null },
+    })
+    this.takeFromHand(seat, [cardId])
+
+    if (this.special) {
+      if (this.special.lastSpecial?.seat !== seat) this.special.lastSpecial = null
+      this.drawAfterPlay()
+      return OK
+    }
+
+    this.draw(seat, 'normal')
+    this.turn = turnAfterPlacing(this.stones, seat)
+    if (this.winner()) this.phase = 'finished'
+    return OK
+  }
+
+  /** Take a stone the opponent can no longer win. Part of the turn, before playing a card. */
+  claimStone(playerId: string, stoneIndex: number): ActionResult {
+    const seat = this.seatOf(playerId)
+    if (!seat) return fail('not-in-room')
+
+    const stone = this.stones[stoneIndex]
+    if (!stone) return fail('invalid-stone')
+    // A double tap on a claim that already went through, which may have ended the turn or
+    // the match. The player got what they asked for, so it is not an error.
+    if (stone.winner === seat) return OK
+
+    const refusal = this.refusal(playerId, 'play')
+    if (refusal) return fail(refusal)
+    if (!canClaimStone(this.stones, stoneIndex, seat, this.special?.discard)) return fail('cannot-claim')
+
+    this.stones = reducer(this.stones, { type: 'CLAIM_STONE', payload: { stoneIndex, player: seat } })
+    if (this.winner()) this.phase = 'finished'
+
+    if (this.special) {
+      // The board changed, so an earlier pass no longer counts towards a deadlock.
+      this.special.passedBy = null
+      this.passWhileIdle()
+    } else {
+      this.turn = turnAfterClaiming(this.stones, seat)
+    }
+    return OK
+  }
+
+  /** Play a special card on one of the targets {@link listSpecialMoves} allows. */
+  playSpecial(playerId: string, cardId: string, move: SpecialMove): ActionResult {
+    const refusal = this.refusal(playerId, 'play')
+    if (refusal) return fail(refusal)
+    const special = this.special
+    if (!special) return fail('card-not-in-hand')
+
+    const seat = this.turn
+    const card = this.hands[seat].filter(isSpecial).find((c) => c.id === cardId)
+    if (!card) return fail('card-not-in-hand')
+
+    const context = this.contextFor(seat, special)
+    if (!isWithinSpecialLimit(context)) return fail('special-limit')
+    if (card.special === 'sapphire' && special.sapphirePlayed[seat]) return fail('sapphire-used')
+    if (!listSpecialMoves(card.special, context).some((legal) => isSameMove(legal, move))) return fail('invalid-target')
+
+    this.takeFromHand(seat, [cardId])
+    special.specialsPlayed = { ...special.specialsPlayed, [seat]: special.specialsPlayed[seat] + 1 }
+    special.lastSpecial = { seat, kind: card.special }
+    this.applySpecial(seat, card, move, special)
+    return OK
+  }
+
+  /** The move was checked against the legal ones, so its fields are the ones the card needs. */
+  private applySpecial(seat: Seat, card: SpecialCard, move: SpecialMove, special: SpecialState) {
+    if (isDiamond(card)) {
+      if (card.special === 'sapphire') special.sapphirePlayed = { ...special.sapphirePlayed, [seat]: true }
+      this.stones = reducer(this.stones, {
+        type: 'ADD_CARD',
+        payload: { stoneIndex: move.stoneIndex!, card, player: seat, isManual: true },
+      })
+      this.drawAfterPlay()
+      return
+    }
+    if (isSpellKind(card.special)) {
+      this.stones = reducer(this.stones, {
+        type: 'CAST_SPELL',
+        payload: { stoneIndex: move.stoneIndex!, spell: card.special },
+      })
+      this.drawAfterPlay()
+      return
+    }
+
+    special.discard = [...special.discard, card]
+    if (card.special === 'hermes') {
+      const draws = Math.min(HERMES_DRAWS, this.drawable(special))
+      special.passedBy = null
+      special.step = 'hermesDraw'
+      special.pending = { draws, returns: draws - 1 }
+      this.continueHermes(special)
+      return
+    }
+
+    // Odin, Ares and Loki: a card leaves a stone, for another one or for the discard pile.
+    const owner = card.special === 'odin' ? seat : other(seat)
+    const stoneIndex = move.stoneIndex!
+    const moved = this.stones[stoneIndex][owner].cards.find((c) => c.id === move.cardId)!
+    this.stones = reducer(this.stones, {
+      type: 'REMOVE_CARD',
+      payload: { stoneIndex, cardId: moved.id, player: owner },
+    })
+    if (move.toStoneIndex === undefined) {
+      special.discard = [...special.discard, moved]
+    } else {
+      this.stones = reducer(this.stones, {
+        type: 'ADD_CARD',
+        payload: { stoneIndex: move.toStoneIndex, card: moved, player: seat, isManual: true },
+      })
+    }
+    this.drawAfterPlay()
+  }
+
+  /** Draw from the chosen deck, to end the turn or as part of Hermes. */
+  drawCard(playerId: string, from: DeckKind): ActionResult {
+    const refusal = this.refusal(playerId, 'draw', 'hermesDraw')
+    if (refusal) return fail(refusal)
+    const special = this.special!
+    if (!this.draw(this.turn, from)) return fail('deck-empty')
+
+    if (special.step === 'hermesDraw') {
+      special.pending = { ...special.pending, draws: special.pending.draws - 1 }
+      this.continueHermes(special)
+    } else {
+      this.endTurn()
+    }
+    return OK
+  }
+
+  /** Give back the cards Hermes asks for, each to the bottom of its own deck. */
+  returnCards(playerId: string, cardIds: string[]): ActionResult {
+    const refusal = this.refusal(playerId, 'hermesReturn')
+    if (refusal) return fail(refusal)
+    const special = this.special!
+
+    const cards = [...new Set(cardIds)].flatMap((id) => this.hands[this.turn].filter((card) => card.id === id))
+    if (cards.length !== cardIds.length || cards.length !== special.pending.returns) return fail('invalid-return')
+
+    this.takeFromHand(this.turn, cardIds)
+    this.deck = [...this.deck, ...cards.filter(isNormal)]
+    special.deck = [...special.deck, ...cards.filter(isSpecial)]
+    this.endTurn()
+    return OK
+  }
+
+  /** Give up the turn. Only for those who cannot play a normal card. */
+  pass(playerId: string): ActionResult {
+    const refusal = this.refusal(playerId, 'play')
+    if (refusal) return fail(refusal)
+    const special = this.special
+    if (!special || canPlaceFromHand(this.stones, this.hands[this.turn], this.turn)) return fail('cannot-pass')
+
+    if (special.lastSpecial?.seat !== this.turn) special.lastSpecial = null
+    this.passTurn(special)
+    this.passWhileIdle()
+    return OK
+  }
+
+  /** Start a fresh match with the same players. Only a seated player may, and only once the match is over. */
+  rematch(playerId: string): ActionResult {
+    const seat = this.seatOf(playerId)
+    if (!seat) return fail('not-in-room')
+    if (this.phase !== 'finished') return fail('not-finished')
+    if (!this.connected[other(seat)]) return fail('opponent-away')
+
+    this.deal()
+    return OK
+  }
+
+  /** Why this player cannot act now, or null when it is their turn and at one of the steps. */
+  private refusal(playerId: string, ...steps: TurnStep[]): GameErrorCode | null {
+    if (this.phase !== 'playing') return 'not-in-progress'
+    const seat = this.seatOf(playerId)
+    if (!seat) return 'not-in-room'
+    if (seat !== this.turn) return 'not-your-turn'
+    return steps.includes(this.special?.step ?? 'play') ? null : 'wrong-step'
+  }
+
+  private takeFromHand(seat: Seat, cardIds: string[]) {
+    this.hands = { ...this.hands, [seat]: this.hands[seat].filter((card) => !cardIds.includes(card.id)) }
+  }
+
+  private drawable(special: SpecialState): number {
+    return this.deck.length + special.deck.length
+  }
+
+  /** Moves the top card of a deck to the hand. False when that deck is empty. */
+  private draw(seat: Seat, from: DeckKind): boolean {
+    const pile: AnyCard[] = from === 'normal' ? this.deck : (this.special?.deck ?? [])
+    if (pile.length === 0) return false
+
+    if (from === 'normal') this.deck = this.deck.slice(1)
+    else if (this.special) this.special.deck = this.special.deck.slice(1)
+    this.hands = { ...this.hands, [seat]: [...this.hands[seat], pile[0]].sort(byHandOrder) }
+    return true
+  }
+
+  /** The only deck with cards left, or null while there is a choice to make (or nothing). */
+  private onlyDeck(special: SpecialState): DeckKind | null {
+    if (this.deck.length > 0 === special.deck.length > 0) return null
+    return this.deck.length > 0 ? 'normal' : 'special'
+  }
+
+  /** After a play: tops the hand up, asking which deck only when there are two. */
+  private drawAfterPlay() {
+    const special = this.special!
+    special.passedBy = null
+
+    const only = this.onlyDeck(special)
+    if (only) this.draw(this.turn, only)
+    if (only || this.drawable(special) === 0) this.endTurn()
+    else special.step = 'draw'
+  }
+
+  /** Moves Hermes on as far as it goes without a choice from the player. */
+  private continueHermes(special: SpecialState) {
+    let { draws } = special.pending
+    const only = this.onlyDeck(special)
+    while (only && draws > 0 && this.draw(this.turn, only)) draws--
+    special.pending = { ...special.pending, draws }
+
+    if (draws > 0) return
+    if (special.pending.returns > 0) special.step = 'hermesReturn'
+    else this.endTurn()
+  }
+
+  private endTurn() {
+    const special = this.special!
+    special.step = 'play'
+    special.pending = { draws: 0, returns: 0 }
+    this.turn = other(this.turn)
+    this.passWhileIdle()
+  }
+
+  private contextFor(seat: Seat, special: SpecialState): SpecialContext {
+    return {
+      stones: this.stones,
+      player: seat,
+      specialsPlayed: special.specialsPlayed,
+      sapphirePlayed: special.sapphirePlayed,
+      drawable: this.drawable(special),
+    }
+  }
+
+  private hasAnyAction(special: SpecialState): boolean {
+    const hand = this.hands[this.turn]
+    const context = this.contextFor(this.turn, special)
+    return (
+      canPlaceFromHand(this.stones, hand, this.turn) ||
+      hand.filter(isSpecial).some((card) => listSpecialMoves(card.special, context).length > 0) ||
+      findClaimableStones(this.stones, this.turn, special.discard).length > 0
+    )
+  }
+
+  /** Passes for whoever has nothing to do. Ends at the latest when both do, one after the other. */
+  private passWhileIdle() {
+    const special = this.special!
+    while (this.phase === 'playing' && !this.hasAnyAction(special)) this.passTurn(special)
+  }
+
+  private passTurn(special: SpecialState) {
+    if (special.passedBy === other(this.turn)) {
+      this.settleDeadlock(special.passedBy)
+      return
+    }
+    special.passedBy = this.turn
+    this.turn = other(this.turn)
+  }
+
+  /**
+   * Both players passed in a row, so nothing would ever change again. The open stones are
+   * decided in order until someone wins, which must happen: all seven would have an owner.
+   */
+  private settleDeadlock(firstToPass: Seat) {
+    for (const [stoneIndex, stone] of this.stones.entries()) {
+      if (stone.winner) continue
+      if (this.winner()) break
+      this.stones = reducer(this.stones, {
+        type: 'CLAIM_STONE',
+        payload: { stoneIndex, player: ownerInDeadlock(stone, firstToPass) },
+      })
+    }
+    this.phase = 'finished'
+  }
+
+  /** Serializable snapshot for Durable Object storage (excludes live connection flags). */
+  snapshot(): EngineSnapshot {
+    return {
+      phase: this.phase,
+      turn: this.turn,
+      seats: { ...this.seats },
+      hands: { top: [...this.hands.top], bottom: [...this.hands.bottom] },
+      deck: [...this.deck],
+      stones: this.stones,
+      mode: this.mode,
+      special: this.special && { ...this.special },
+    }
+  }
+
+  /** Restore from a snapshot. Connection flags reset to false; (re)joins mark them live again. */
+  restore(snapshot: EngineSnapshot) {
+    this.phase = snapshot.phase
+    this.turn = snapshot.turn
+    this.seats = { ...snapshot.seats }
+    this.hands = { top: [...snapshot.hands.top], bottom: [...snapshot.hands.bottom] }
+    this.deck = [...snapshot.deck]
+    // Stones saved before spells existed do not have the field.
+    this.stones = snapshot.stones.map((stone) => ({ ...stone, spells: stone.spells ?? [] }))
+    this.mode = snapshot.mode ?? 'classic'
+    this.special = snapshot.special ? { ...snapshot.special } : null
+    this.connected = { top: false, bottom: false }
+  }
+
+  /** Per-player, filtered projection. The opponent's hand and the decks are only counted. */
+  viewFor(seat: Seat): PlayerView {
+    const { special } = this
+    const opponentHand = this.hands[other(seat)]
+    return {
+      phase: this.phase,
+      mode: this.mode,
+      mySeat: seat,
+      turn: this.turn,
+      myHand: this.hands[seat],
+      opponentHandCount: opponentHand.length,
+      deckCount: this.deck.length,
+      stones: this.stones,
+      winner: this.winner(),
+      opponentConnected: this.connected[other(seat)],
+      // Field by field: spreading the state would leak the order of the special deck.
+      special: special && {
+        step: special.step,
+        pending: special.pending,
+        deckCount: special.deck.length,
+        opponentSpecialCount: opponentHand.filter(isSpecial).length,
+        discard: special.discard,
+        specialsPlayed: special.specialsPlayed,
+        sapphirePlayed: special.sapphirePlayed,
+        passedBy: special.passedBy,
+        lastSpecial: special.lastSpecial,
+      },
+    }
+  }
+}
+
+/** A complete side beats an incomplete one; then points, then who completed or held out. */
+function ownerInDeadlock(stone: Stone, firstToPass: Seat): Seat {
+  const [isTopComplete, isBottomComplete] = SEATS.map((seat) => isSideComplete(stone, seat))
+  if (isTopComplete !== isBottomComplete) return isTopComplete ? 'top' : 'bottom'
+  if (stone.top.points !== stone.bottom.points) return stone.top.points > stone.bottom.points ? 'top' : 'bottom'
+  return stone.firstToComplete ?? other(firstToPass)
+}

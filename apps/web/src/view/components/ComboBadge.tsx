@@ -1,13 +1,12 @@
 import * as m from 'motion/react-m'
-import type { Card } from '@shared/card'
-import { findCombo } from '@shared/checkScore'
+import type { Hand } from '@shared/bestHand'
 import { COMBO_LABELS, COMBO_SHORT_LABELS } from './comboLabels'
 import type { BoardSide } from './PlayedCard'
 
 export type SideResult = 'open' | 'won' | 'wonTie' | 'lost'
 
 type ComboBadgeProps = {
-  cards: Card[]
+  hand: Hand
   side: BoardSide
   result: SideResult
   /** Whether the other side has the same combination, so the card values decide. */
@@ -18,8 +17,8 @@ type ComboBadgeProps = {
  * What a complete side holds. This is what explains who takes the stone, so it shows only
  * what decides it: the bonus behind each combination is an internal ranking, not a score.
  */
-export function ComboBadge({ cards, side, result, isSameCombo }: ComboBadgeProps) {
-  const combo = findCombo(cards)
+export function ComboBadge({ hand, side, result, isSameCombo }: ComboBadgeProps) {
+  const { combo, cards } = hand
   const wonTie = result === 'wonTie'
   const sum = cards.reduce((total, card) => total + card.cardValue, 0)
   // Without a combination the label already reads "Soma".

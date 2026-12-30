@@ -1,6 +1,7 @@
 import { Server, routePartykitRequest, type Connection } from 'partyserver'
+import type { GameMode } from '@shared/mode'
 import { parseClientMessage, type ServerMessage, type Seat } from '@shared/protocol'
-import { GameEngine, type ActionResult, type EngineSnapshot } from './gameEngine'
+import { GameEngine, type ActionResult, type EngineSnapshot } from '@shared/gameEngine'
 
 export interface Env {
   GameRoom: DurableObjectNamespace<GameRoom>
@@ -43,13 +44,25 @@ export class GameRoom extends Server<Env> {
 
     switch (msg.type) {
       case 'join':
-        this.handleJoin(connection, msg.playerId)
+        this.handleJoin(connection, msg.playerId, msg.mode)
         break
       case 'placeCard':
         this.handleAction(connection, (playerId) => this.engine.placeCard(playerId, msg.stoneIndex, msg.cardId))
         break
       case 'claimStone':
         this.handleAction(connection, (playerId) => this.engine.claimStone(playerId, msg.stoneIndex))
+        break
+      case 'playSpecial':
+        this.handleAction(connection, (playerId) => this.engine.playSpecial(playerId, msg.cardId, msg.move))
+        break
+      case 'drawCard':
+        this.handleAction(connection, (playerId) => this.engine.drawCard(playerId, msg.deck))
+        break
+      case 'returnCards':
+        this.handleAction(connection, (playerId) => this.engine.returnCards(playerId, msg.cardIds))
+        break
+      case 'pass':
+        this.handleAction(connection, (playerId) => this.engine.pass(playerId))
         break
       case 'rematch':
         this.handleAction(connection, (playerId) => this.engine.rematch(playerId))
@@ -90,8 +103,8 @@ export class GameRoom extends Server<Env> {
     }
   }
 
-  private handleJoin(connection: Connection, playerId: string) {
-    const seat = this.engine.join(playerId)
+  private handleJoin(connection: Connection, playerId: string, mode?: GameMode) {
+    const seat = this.engine.join(playerId, mode)
     if (!seat) {
       this.send(connection, { type: 'error', code: 'room-full' })
       return

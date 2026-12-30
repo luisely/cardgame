@@ -1,18 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { GameEngine } from './gameEngine'
-import { Card } from '@shared/card'
-import { reducer } from '@shared/stoneReducer'
-import { deck } from '@shared/deck'
-import type { Seat } from '@shared/protocol'
-import type { Stone } from '@shared/stone'
-import { STONE_COUNT } from '@shared/createStones'
-import { STONES_TO_WIN } from '@shared/winCondition'
+import { Card } from './card'
+import { reducer } from './stoneReducer'
+import { deck } from './deck'
+import type { Seat } from './protocol'
+import type { Stone } from './stone'
+import { STONE_COUNT } from './createStones'
+import { STONES_TO_WIN } from './winCondition'
 
 // Deterministic "shuffle" that keeps the deck in its natural order, so deals are predictable:
 // top hand  -> red1..red6
 // bottom hand-> blue1,blue2,blue3,red7,red8,red9
 // deck[0]    -> blue4
-const identity = (cards: Card[]) => [...cards]
+const identity = <T,>(cards: readonly T[]) => [...cards]
 
 const P1 = 'player-one'
 const P2 = 'player-two'

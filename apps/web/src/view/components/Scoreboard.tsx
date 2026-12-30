@@ -1,3 +1,4 @@
+import type { GameMode } from '@shared/mode'
 import type { Player } from '@shared/player'
 import type { Stone } from '@shared/stone'
 import { findMatchPoints } from '@shared/winCondition'
@@ -5,6 +6,7 @@ import { settleDelay } from '../motion/settleDelay'
 
 type ScoreboardProps = {
   stones: Stone[]
+  mode: GameMode
   /** Seat drawn on the upper and on the lower side of the board. */
   up: Player
   down: Player
@@ -22,24 +24,24 @@ function matchPointText(up: string | null, down: string | null) {
  * Who holds each stone at a glance. On short screens it also warns that a single stone can
  * end the match, standing in for the notice next to the hand (see MatchPointNotice).
  */
-export function Scoreboard({ stones, up, down, names }: ScoreboardProps) {
+export function Scoreboard({ stones, mode, up, down, names }: ScoreboardProps) {
   const upIsClose = findMatchPoints(stones, up).length > 0
   const downIsClose = findMatchPoints(stones, down).length > 0
   const warning = matchPointText(upIsClose ? names[up] : null, downIsClose ? names[down] : null)
   const countOf = (player: Player) => stones.filter((stone) => stone.winner === player).length
 
   return (
-    <div className="flex items-center justify-center gap-2 h-3 md:h-4 leading-none whitespace-nowrap">
+    <div className="flex flex-col items-center justify-center gap-1 leading-none whitespace-nowrap">
       <span className="sr-only">
         {`Pedras: ${countOf(down)} para ${names[down]}, ${countOf(up)} para ${names[up]}.`}
       </span>
-      <span aria-hidden className="flex gap-1">
+      <span aria-hidden className="flex gap-1 md:gap-1.5">
         {stones.map((stone) => (
           <span
             key={stone.id}
             data-owner={stone.winner === up ? 'up' : stone.winner === down ? 'down' : 'none'}
-            className="size-1.5 md:size-2 rounded-full bg-zinc-600 transition-colors duration-500 data-[owner=up]:bg-amber-400 data-[owner=down]:bg-emerald-400"
-            style={{ transitionDelay: `${stone.winner ? settleDelay(stone.totalCardsStone) : 0}s` }}
+            className="size-1.5 md:size-3 rounded-full bg-zinc-600 transition-colors duration-500 data-[owner=up]:bg-amber-400 data-[owner=down]:bg-emerald-400"
+            style={{ transitionDelay: `${stone.winner ? settleDelay(stone.totalCardsStone, mode) : 0}s` }}
           />
         ))}
       </span>

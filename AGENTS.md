@@ -1,8 +1,8 @@
 # Card Game: guia para agentes de IA
 
-Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por link, servidor autoritativo) e **local** (dois jogadores na mesma tela). Textos da interface online em português; código e comentários em inglês.
+Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por link, servidor autoritativo) e **local** (dois jogadores na mesma tela). Cada partida é **clássica** ou **com cartas especiais** (`GameMode`). Textos da interface online em português; código e comentários em inglês.
 
-## Regras do jogo
+## Regras do jogo (clássico)
 
 - **Baralho:** 54 cartas únicas, 6 cores × valores de 1 a 9. O id é `valor+cor` (`"7red"`).
 - **Início:** 6 cartas para cada jogador; `top` sempre começa, inclusive na revanche.
@@ -22,6 +22,30 @@ Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
 | Mesma cor | 200 |
 | Nenhuma | 0 |
 
+## Modo com cartas especiais
+
+Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mode=special`); o convite não o leva, e a revanche o mantém.
+
+- **Mão de 7** e um segundo baralho de 10 cartas (`SPECIAL_DECK`).
+- **Turno em etapas** (`TurnStep`): `play` → `draw` (escolher o baralho; automática se só um tiver cartas) → vez do outro. Hermes usa `hermesDraw` e `hermesReturn` no lugar de `draw`.
+- **Limite:** ninguém fica mais de uma especial à frente do oponente.
+- **Pedra cheia não se resolve sozinha:** quem está na frente reivindica na própria vez (no empate, quem completou primeiro).
+- **Prova da reivindicação:** só contam as cartas normais não vistas. Especial que ninguém jogou não impede; carta no descarte conta como vista.
+- **Passar** é permitido a quem não pode jogar carta normal, e automático para quem não tem ação nenhuma. Quem passa não compra. Dois passes seguidos encerram a partida: as pedras abertas são decididas da 1 à 7 (`settleDeadlock`).
+
+| Carta | Efeito |
+|---|---|
+| Safira (2) | Qualquer cor e força. Uma por jogador na partida, mesmo que seja descartada |
+| Pearl / Topaz | Força 7 / força 1, 2 ou 3, em qualquer cor |
+| Anulação Mística | A pedra vale só pela soma |
+| Simetria Mística | A pedra pede 4 cartas de cada lado (`sideSize`) |
+| Hermes | Compra 3 e devolve 2 ao fundo do baralho de cada uma |
+| Odin | Move uma carta sua para outra pedra, ou a descarta |
+| Ares | Descarta uma carta do oponente |
+| Loki | Traz uma carta normal do oponente para o seu lado |
+
+Cor e força dos diamantes são sempre as melhores possíveis, calculadas por `bestHand`; o jogador não escolhe.
+
 ## Estrutura
 
 Monorepo com pnpm workspaces e Turborepo.
@@ -29,10 +53,11 @@ Monorepo com pnpm workspaces e Turborepo.
 - `packages/shared`: regras puras, sem I/O, usadas pelos dois lados. **Fonte única das regras.**
   - `deck.ts` (baralho, `HAND_SIZE`, `shuffle`), `createStones.ts` (`STONE_COUNT`, `CARDS_PER_STONE_SIDE`)
   - `checkScore.ts` (bônus e nome da combinação), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`, `findMatchPoints`)
+  - `gameEngine.ts`: estado e validação de uma partida, puro e testável. Roda no servidor **e** no modo local
+  - `mode.ts` (`GameMode`, tamanho da mão), `specialCards.ts` (cartas e `listSpecialMoves`, a única fonte de alvos válidos), `bestHand.ts` (melhor leitura de um lado, com diamantes ou incompleto)
   - `claimStone.ts` (quando uma pedra pode ser reivindicada), `turn.ts` (onde se pode jogar e de quem é a próxima vez)
   - `protocol.ts` (mensagens, `PlayerView`, `parseClientMessage`), `comboExamples.ts` (exemplos do modal de regras)
 - `apps/worker`: servidor no Cloudflare Workers, com Durable Objects via `partyserver`.
-  - `gameEngine.ts`: estado e validação de uma partida, puro e testável
   - `index.ts`: `GameRoom`, a ponte entre WebSocket, engine e storage. 1 sala = 1 Durable Object
 - `apps/web`: React + Vite + Tailwind 4 + Motion.
   - `src/mp/`: cliente online (socket, identidade, links de sala)
@@ -40,7 +65,7 @@ Monorepo com pnpm workspaces e Turborepo.
   - `src/view/components/`: peças visuais compartilhadas
   - `src/view/motion/`: animações do tabuleiro (Motion) e o ponto de onde a carta foi jogada
 
-Import das regras: `@shared/<arquivo>`. O alias está nos `tsconfig.json`, em `apps/web/vite.config.ts` e em `apps/worker/vitest.config.ts`.
+Import das regras: `@shared/<arquivo>`. O alias está nos `tsconfig.json` e em `apps/web/vite.config.ts`.
 
 Não há biblioteca de rotas. `App.tsx` decide pela URL: `?room=<id>` abre a sala, `?local=1` o modo local, e o resto a Home.
 
@@ -48,14 +73,14 @@ Não há biblioteca de rotas. `App.tsx` decide pela URL: `?room=<id>` abre a sal
 
 1. O cliente abre um WebSocket em `/parties/game-room/<sala>` e envia `join` com seu `playerId` (UUID no `localStorage`).
 2. O primeiro a entrar recebe `top`, o segundo `bottom`; com os dois, as cartas são distribuídas. O mesmo `playerId` recupera o assento. Um terceiro recebe `room-full`.
-3. O cliente envia `placeCard`, `claimStone` ou `rematch`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
+3. O cliente envia `placeCard`, `claimStone` ou `rematch`; no modo especial, também `playSpecial`, `drawCard`, `returnCards` e `pass`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
 4. O cliente só desenha a última `PlayerView`; não há atualização otimista.
 
 Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 
 ### Invariantes do servidor: não quebrar
 
-- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem do baralho, só contagens.
+- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem dos baralhos, só contagens (no modo especial, também quantas cartas da mão são especiais). `special` é copiado campo a campo: não espalhe o estado interno.
 - **`playerId` é a credencial do assento.** Não o coloque na `PlayerView`, na URL do socket nem em logs.
 - **O servidor não confia no cliente.** Mensagem nova passa por `parseClientMessage`, e a regra é checada no engine.
 - **Toda mudança de estado precisa de `persist()` antes do broadcast.** O objeto hiberna (`hibernate: true`) e perde a memória; `onStart` o reconstrói do snapshot. Campo novo no engine deve entrar em `snapshot()` e `restore()`, tolerando snapshots antigos sem ele.
@@ -70,15 +95,19 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - Erros trafegam como `GameErrorCode`; o texto fica em `ERROR_LABELS`, em `Room/index.tsx`.
 - `room-full` é permanente na tela; os outros erros somem após 4s.
 - Animações usam `m.*` de `motion/react-m`, dentro de `BoardMotion`; `motion.*` lança erro (`strict`). A carta jogada voa da mão até a pedra (`cardOrigin.ts`); a do oponente sai da mão virada no topo, e a comprada sai do baralho (`anchors.ts`).
-- Jogar são dois toques: carta (`useCardSelection`) e depois pedra (`StoneColumn`), iguais nos dois modos. Não há arraste, de propósito: funciona mal no celular.
+- `useTurn` conduz a vez nos dois modos: carta (`useCardSelection`), depois a pedra ou, para os deuses, uma carta da mesa e o destino. `StoneBoard` desenha as pedras e `TurnBar` é a faixa do modo especial. Não há arraste, de propósito: funciona mal no celular.
 - `side` (`up`/`down`) é onde algo é desenhado; `player` (`top`/`bottom`) é o assento. As peças visuais só conhecem `side`.
-- Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` desliza para o vencedor. Os atrasos são coordenados (`settleDelay.ts`); mudou um, reveja os outros. Pedra reivindicada se move na hora.
+- Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` cresce, encosta nas cartas do vencedor e ganha uma aura. Os atrasos são coordenados (`settleDelay.ts`); mudou um, reveja os outros. Pedra reivindicada se move na hora.
+- `TurnCorner` reúne os baralhos, o descarte e o aviso da vez: faz parte do cabeçalho em telas pequenas e vira um painel no canto em telas grandes (variantes `tall` e `roomy`, em `index.css`).
+- As cartas especiais da mão podem ser lidas a qualquer momento, também fora da vez; `useTurn` só oferece alvos na etapa `play` de quem joga.
+- `HelpPanel` explica a carta especial acima da mão; textos, palavra-chave (`EffectText`) e cores ficam em `specialLabels.ts`. No celular cabem o título e duas linhas.
+- Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.
 
 ## Modo local
 
-`Board/components/BoardContext` guarda o estado no React e **não usa `GameEngine`**, só as funções de `shared`. Mudou o fluxo do turno (comprar, passar a vez)? Altere nos dois lugares. Nada é salvo: recarregar a página perde a partida.
+`Board/components/BoardContext` roda o mesmo `GameEngine` do servidor no navegador, com o assento no lugar do `playerId`. O fluxo do turno existe só no engine. Nada é salvo: recarregar a página perde a partida.
 
 ## Comandos
 
@@ -89,7 +118,7 @@ pnpm install
 pnpm dev                 # web + worker (porta 8787)
 pnpm dev:worker:docker   # worker em container, para glibc < 2.32
 pnpm typecheck && pnpm test && pnpm build   # rodar antes de concluir uma tarefa
-pnpm --filter @cardgame/worker test         # um pacote só
+pnpm --filter @cardgame/shared test         # um pacote só
 ```
 
 - `VITE_PARTY_HOST`: host do worker, sem protocolo. Em produção, precisa existir **no momento do build** do site.
@@ -102,10 +131,11 @@ pnpm --filter @cardgame/worker test         # um pacote só
 | Tarefa | Arquivos |
 |---|---|
 | Bônus ou combinação | `checkScore.ts`, `comboExamples.ts`, `comboLabels.ts` em `apps/web` |
+| Carta especial | `specialCards.ts`, `gameEngine.ts` (`applySpecial`), `specialLabels.ts`, `SpecialSymbol.tsx`, `SpecialCardFace.tsx` |
 | Condição de vitória | `winCondition.ts` |
-| Tamanho da mão, pedras, cartas por lado | constantes em `deck.ts` e `createStones.ts` |
+| Tamanho da mão, pedras, cartas por lado | constantes em `deck.ts`, `mode.ts` e `createStones.ts` |
 | Nova cor de carta | `card.ts`, `deck.ts`, `colorVariants` e `COLOR_NAMES` em `CardFace.tsx`, símbolo em `CardSymbol.tsx` |
-| Nova mensagem do cliente | `protocol.ts` (tipo e parser), `gameEngine.ts`, `index.ts` do worker, `useServerGame.ts` |
+| Nova mensagem do cliente | `protocol.ts` (tipo e parser), `gameEngine.ts`, `index.ts` do worker, `GameActions` em `useTurn.ts`, `useServerGame.ts`, `BoardContext` |
 | Novo erro | `GameErrorCode`, `ERROR_LABELS` |
 
 O modal de regras e a Home leem as constantes de `shared`; não escreva esses números à mão.

@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @config '../tailwind.config.js';
 
+/* Tall enough for a second line in the header without pushing the hand off the screen. */
+@custom-variant tall (@media (min-height: 720px));
+/* Room beside the largest hand and above the stones for the corner of the decks. */
+@custom-variant roomy (@media (min-width: 80rem) and (min-height: 700px));
+
 /* Self-hosted so the first paint does not wait on a third-party stylesheet. Latin only. */
 @font-face {
   font-family: 'JetBrains Mono';
@@ -65,6 +70,9 @@ body {
  * do not look flat. The grain is an inline SVG, rasterised once by the browser.
  */
 .table-surface {
+  /* The aura of the outer stones reaches past the edge on phones. Clipped, not hidden: that
+     would turn the table into a scroll container. */
+  overflow-x: clip;
   background-color: var(--color-zinc-900);
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
@@ -147,6 +155,41 @@ body {
 
 @keyframes result-rays {
   to { transform: rotate(360deg); }
+}
+
+/* Aura of a claimed stone, in the colour of its owner: a halo that breathes and slow rays. */
+.stone-aura-glow,
+.stone-aura-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.stone-aura-glow {
+  background: radial-gradient(closest-side, currentColor 35%, transparent);
+  opacity: 0.55;
+}
+
+.stone-aura-rays {
+  background: repeating-conic-gradient(currentColor 0deg 10deg, transparent 22deg 38deg, currentColor 45deg);
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
+  opacity: 0.45;
+}
+
+/* Only transform and opacity move: up to seven of these run at once, on phones too. */
+@media (prefers-reduced-motion: no-preference) {
+  .stone-aura-glow {
+    animation: stone-aura-breathe 2.4s ease-in-out infinite alternate;
+  }
+
+  .stone-aura-rays {
+    animation: result-rays 14s linear infinite;
+  }
+}
+
+@keyframes stone-aura-breathe {
+  from { transform: scale(0.88); opacity: 0.4; }
+  to { transform: scale(1.12); opacity: 0.7; }
 }
 
 .btn-buy {

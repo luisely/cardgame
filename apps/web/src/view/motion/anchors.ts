@@ -1,6 +1,6 @@
 import type { Box } from './cardOrigin'
 
-type AnchorName = 'deck' | 'opponentHand'
+type AnchorName = 'deck' | 'specialDeck' | 'opponentHand'
 
 // Fixed places cards come from. Like the card origin, they are only read when a flight
 // starts and never drive rendering, so they live outside React.
@@ -17,6 +17,7 @@ const refFor = (name: AnchorName) => (node: HTMLElement | null) => {
 
 /** Refs that mark an element as the place cards of that kind fly out of. */
 export const deckAnchor = refFor('deck')
+export const specialDeckAnchor = refFor('specialDeck')
 export const opponentHandAnchor = refFor('opponentHand')
 
 /** Where the anchor is now, or null when it is not on screen (hidden on short phones). */

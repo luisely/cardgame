@@ -1,17 +1,17 @@
 import { memo } from 'react'
-import { Card } from '@shared/card'
+import type { AnyCard } from '@shared/card'
 import { twMerge } from 'tailwind-merge'
 
-import { CardFace } from './CardFace'
 import type { BoardSide } from './PlayedCard'
+import { AnyCardFace } from './SpecialCardFace'
 
 type CardButtonProps = {
-  card: Card
+  card: AnyCard
   isDisabled: boolean
   isSelected: boolean
   side: BoardSide
   /** Receives the element too, so the play can later take off from where it is. */
-  onSelect: (card: Card, element: HTMLElement) => void
+  onSelect: (card: AnyCard, element: HTMLElement) => void
 }
 
 /** A card in the hand. Tapping picks it; the stone is chosen afterwards. */
@@ -31,7 +31,8 @@ export const CardButton = memo(function CardButton({
       aria-pressed={isSelected}
       onClick={(event) => onSelect(card, event.currentTarget)}
       className={twMerge(
-        'block w-14 h-20 md:w-20 md:h-28',
+        // Phones: as wide as the number of cards allows, see CardsPlayer.
+        'block w-(--hand-card) aspect-[7/10] md:w-20',
         // No double-tap zoom, which would swallow quick taps on phones.
         'rounded-md touch-manipulation disabled:cursor-not-allowed',
         'transition-all hover:bg-slate-100',
@@ -42,7 +43,7 @@ export const CardButton = memo(function CardButton({
           : 'motion-safe:group-hover:enabled:-translate-y-1 motion-safe:group-hover:enabled:data-[side=up]:translate-y-1',
       )}
     >
-      <CardFace card={card} />
+      <AnyCardFace card={card} />
     </button>
   )
 })

@@ -1,11 +1,13 @@
 import { findClaimableStones, otherPlayer } from './claimStone'
-import { CARDS_PER_STONE_SIDE } from './createStones'
+import type { AnyCard } from './card'
+import { isSideComplete } from './createStones'
 import { Player } from './player'
+import { isNormal } from './specialCards'
 import { Stone } from './stone'
 
 /** Whether the player's side of the stone still takes cards. Claimed stones are closed. */
 export function isOpenFor(stone: Stone, player: Player): boolean {
-  return !stone.winner && stone[player].cards.length < CARDS_PER_STONE_SIDE
+  return !stone.winner && !isSideComplete(stone, player)
 }
 
 /** Whether the player has anywhere left to play a card. */
@@ -14,7 +16,15 @@ export function canPlaceCard(stones: Stone[], player: Player): boolean {
 }
 
 /**
- * Whether a turn is of any use to the player. Claims close stones, so someone may run out
+ * Whether the player holds a normal card and has where to play it. Those who do not may pass
+ * in the special mode.
+ */
+export function canPlaceFromHand(stones: Stone[], hand: AnyCard[], player: Player): boolean {
+  return hand.some(isNormal) && canPlaceCard(stones, player)
+}
+
+/**
+ * Whether a turn of the classic mode is of any use to the player. Claims close stones, so someone may run out
  * of places to play; they still get the turn if they can claim, which may win the match.
  */
 export function canAct(stones: Stone[], player: Player): boolean {

@@ -24,6 +24,19 @@ export function findOrigin(cardId: string, now = Date.now()): Box | null {
   return now - lastOrigin.at <= ORIGIN_TTL_MS ? lastOrigin.box : null
 }
 
+let lastDeparture: Origin | null = null
+
+/** Remembers where a card on the table was when it left, for the gods that move cards. */
+export function rememberDeparture(cardId: string, box: Box, now = Date.now()) {
+  lastDeparture = { cardId, box, at: now }
+}
+
+/** Where this card has just been lifted from, or null if it did not come from another stone. */
+export function findDeparture(cardId: string, now = Date.now()): Box | null {
+  if (lastDeparture?.cardId !== cardId) return null
+  return now - lastDeparture.at <= ORIGIN_TTL_MS ? lastDeparture.box : null
+}
+
 /** Transform that makes a card resting at `to` look as if it were at `from`. */
 export function offsetBetween(from: Box, to: Box) {
   return {

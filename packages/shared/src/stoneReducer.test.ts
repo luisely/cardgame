@@ -36,7 +36,7 @@ describe('stone reducer', () => {
       [card(2, 'red'), 'top'],
     ])
     expect(state[0].top.points).toBe(506)
-    expect(state[0].top.cards.map((c) => c.cardValue)).toEqual([1, 2, 3])
+    expect(state[0].top.cards.map((c) => c.id)).toEqual([card(1, 'red'), card(2, 'red'), card(3, 'red')].map((c) => c.id))
   })
 
   it('decides the stone winner when both sides are full', () => {

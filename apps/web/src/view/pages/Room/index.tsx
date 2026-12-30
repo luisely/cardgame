@@ -18,6 +18,13 @@ const ERROR_LABELS: Record<GameErrorCode, string> = {
   'stone-full': 'Seu lado desta pedra já está completo',
   'card-not-in-hand': 'Esta carta não está na sua mão',
   'opponent-away': 'O oponente está desconectado',
+  'wrong-step': 'Termine primeiro a jogada em andamento',
+  'special-limit': 'Você já jogou uma especial a mais que o oponente',
+  'sapphire-used': 'Você já jogou uma Safira',
+  'invalid-target': 'Esta carta não pode ser usada aí',
+  'deck-empty': 'Este baralho acabou',
+  'invalid-return': 'Escolha as cartas a devolver',
+  'cannot-pass': 'Você ainda pode jogar uma carta normal',
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -53,7 +60,7 @@ function RoomFull() {
 }
 
 function RoomScreen({ roomId }: { roomId: string }) {
-  const { view, status, error, placeCard, claimStone, rematch } = useGame()
+  const { view, status, error, actions, rematch } = useGame()
 
   if (!view) {
     if (error === 'room-full') return <RoomFull />
@@ -61,7 +68,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   }
 
   if (view.phase === 'waiting') {
-    return <WaitingScreen roomId={roomId} />
+    return <WaitingScreen roomId={roomId} mode={view.mode} />
   }
 
   const isOnline = status === 'open'
@@ -77,12 +84,12 @@ function RoomScreen({ roomId }: { roomId: string }) {
         // Below the header, so it never hides whose turn it is.
         <div
           role="status"
-          className="absolute top-12 md:top-14 2xl:top-16 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap bg-red-900/90 text-red-100 text-sm px-3 py-1 rounded-md border border-red-700"
+          className="absolute top-12 tall:top-18 roomy:top-14 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap bg-red-900/90 text-red-100 text-sm px-3 py-1 rounded-md border border-red-700"
         >
           {notice}
         </div>
       )}
-      <GameBoard view={view} isOnline={isOnline} onPlace={placeCard} onClaim={claimStone} onRematch={rematch} />
+      <GameBoard view={view} isOnline={isOnline} actions={actions} onRematch={rematch} />
     </main>
   )
 }

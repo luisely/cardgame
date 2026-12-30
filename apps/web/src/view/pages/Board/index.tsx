@@ -1,3 +1,4 @@
+import type { GameMode } from '@shared/mode'
 import { MatchResult } from '../../components/MatchResult'
 import { winReasonText } from '../../components/winReasonText'
 import { BoardProvider } from './components/BoardContext'
@@ -8,7 +9,8 @@ import { Layout } from './layout'
 
 /** Connects the local board context to the presentational overlays. */
 function BoardOverlays() {
-  const { stones, winner, isRulesModalOpen, closeRulesModal } = useBoard()
+  const { views, isRulesModalOpen, closeRulesModal } = useBoard()
+  const { stones, winner } = views.top
 
   return (
     <>
@@ -23,9 +25,9 @@ function BoardOverlays() {
   )
 }
 
-export function Board() {
+export function Board({ mode }: { mode: GameMode }) {
   return (
-    <BoardProvider>
+    <BoardProvider mode={mode}>
       <BoardMotion>
         <Layout />
         <BoardOverlays />

@@ -15,7 +15,7 @@ export const colorVariants: Record<CardColor, string> = {
 }
 
 /** Named after what is on screen: the `yellow` suit is drawn violet. */
-const COLOR_NAMES: Record<CardColor, string> = {
+export const COLOR_NAMES: Record<CardColor, string> = {
   blue: 'azul',
   yellow: 'violeta',
   green: 'verde',
