@@ -1,10 +1,37 @@
-import { Card } from './card'
+import type { AnyCard } from './card'
 import { STONE_COUNT } from './createStones'
+import { isGameMode, type GameMode } from './mode'
 import { Player } from './player'
+import type { SpecialKind, SpecialMove } from './specialCards'
 import { Stone } from './stone'
 
 export type Seat = Player // 'top' | 'bottom'
 export type GamePhase = 'waiting' | 'playing' | 'finished'
+
+export type DeckKind = 'normal' | 'special'
+
+/**
+ * Where a turn of the special mode stands. Claims and plays happen in `play`; `draw` waits
+ * for the choice of a deck; Hermes has its own draws, then the cards it gives back.
+ */
+export type TurnStep = 'play' | 'draw' | 'hermesDraw' | 'hermesReturn'
+
+/** The part of a match that only the special mode has. Everything here is public. */
+export type SpecialView = {
+  step: TurnStep
+  /** What Hermes still asks of the player whose turn it is. */
+  pending: { draws: number; returns: number }
+  deckCount: number
+  /** How many of the opponent's cards are special. Their backs tell them apart. */
+  opponentSpecialCount: number
+  discard: AnyCard[]
+  specialsPlayed: Record<Seat, number>
+  sapphirePlayed: Record<Seat, boolean>
+  /** Who passed the turn just before this one. */
+  passedBy: Seat | null
+  /** Latest special card, until the other player acts. */
+  lastSpecial: { seat: Seat; kind: SpecialKind } | null
+}
 
 /**
  * The per-player, filtered projection of the authoritative game state.
@@ -12,19 +39,27 @@ export type GamePhase = 'waiting' | 'playing' | 'finished'
  */
 export type PlayerView = {
   phase: GamePhase
+  mode: GameMode
   mySeat: Seat
   turn: Seat
-  myHand: Card[]
+  myHand: AnyCard[]
   opponentHandCount: number
   deckCount: number
   stones: Stone[]
   winner: '' | Seat
   opponentConnected: boolean
+  /** Null in the classic mode. */
+  special: SpecialView | null
 }
 
 export type ClientMessage =
-  | { type: 'join'; playerId: string }
+  | { type: 'join'; playerId: string; /** Heeded only from whoever opens the room. */ mode?: GameMode }
   | { type: 'placeCard'; stoneIndex: number; cardId: string }
+  | { type: 'claimStone'; stoneIndex: number }
+  | { type: 'playSpecial'; cardId: string; move: SpecialMove }
+  | { type: 'drawCard'; deck: DeckKind }
+  | { type: 'returnCards'; cardIds: string[] }
+  | { type: 'pass' }
   | { type: 'rematch' }
 
 /** Why the server refused a message. Codes, not text: the client owns the wording. */
@@ -36,14 +71,42 @@ export type GameErrorCode =
   | 'not-your-turn'
   | 'invalid-stone'
   | 'stone-full'
+  | 'stone-claimed'
+  | 'cannot-claim'
   | 'card-not-in-hand'
   | 'opponent-away'
+  | 'wrong-step'
+  | 'special-limit'
+  | 'sapphire-used'
+  | 'invalid-target'
+  | 'deck-empty'
+  | 'invalid-return'
+  | 'cannot-pass'
 
 export type ServerMessage =
   | { type: 'state'; view: PlayerView }
   | { type: 'error'; code: GameErrorCode }
 
 const MAX_PLAYER_ID_LENGTH = 64
+/** More than any effect ever asks for; the engine checks the exact number. */
+const MAX_RETURNED_CARDS = 3
+
+const isStoneIndex = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < STONE_COUNT
+
+const isOptional = <T>(value: unknown, check: (value: unknown) => value is T): value is T | undefined =>
+  value === undefined || check(value)
+
+const isString = (value: unknown): value is string => typeof value === 'string'
+
+/** Copies only the known fields, so nothing else a client sends gets any further. */
+function parseMove(value: unknown): SpecialMove | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { stoneIndex, cardId, toStoneIndex } = value as Record<string, unknown>
+  if (!isOptional(stoneIndex, isStoneIndex) || !isOptional(toStoneIndex, isStoneIndex)) return null
+  if (!isOptional(cardId, isString)) return null
+  return { stoneIndex, cardId, toStoneIndex }
+}
 
 /** Validates a raw client frame. Anything malformed yields null and must be ignored. */
 export function parseClientMessage(raw: string): ClientMessage | null {
@@ -55,15 +118,28 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
   if (typeof data !== 'object' || data === null) return null
 
-  const { type, playerId, stoneIndex, cardId } = data as Record<string, unknown>
+  const { type, playerId, stoneIndex, cardId, mode, move, deck, cardIds } = data as Record<string, unknown>
   switch (type) {
     case 'join':
       if (typeof playerId !== 'string' || !playerId || playerId.length > MAX_PLAYER_ID_LENGTH) return null
-      return { type, playerId }
+      if (!isOptional(mode, isGameMode)) return null
+      return { type, playerId, mode }
     case 'placeCard':
-      if (typeof stoneIndex !== 'number' || !Number.isInteger(stoneIndex)) return null
-      if (stoneIndex < 0 || stoneIndex >= STONE_COUNT || typeof cardId !== 'string') return null
+      if (!isStoneIndex(stoneIndex) || typeof cardId !== 'string') return null
       return { type, stoneIndex, cardId }
+    case 'claimStone':
+      if (!isStoneIndex(stoneIndex)) return null
+      return { type, stoneIndex }
+    case 'playSpecial': {
+      const parsed = parseMove(move)
+      return parsed && isString(cardId) ? { type, cardId, move: parsed } : null
+    }
+    case 'drawCard':
+      return deck === 'normal' || deck === 'special' ? { type, deck } : null
+    case 'returnCards':
+      if (!Array.isArray(cardIds) || cardIds.length > MAX_RETURNED_CARDS || !cardIds.every(isString)) return null
+      return { type, cardIds }
+    case 'pass':
     case 'rematch':
       return { type }
     default:

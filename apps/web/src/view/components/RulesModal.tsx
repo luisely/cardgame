@@ -1,23 +1,21 @@
 import type { Card } from '@shared/card'
-import { COMBO_EXAMPLES, type ComboKey } from '@shared/comboExamples'
+import { COMBO_EXAMPLES } from '@shared/comboExamples'
 import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
 import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
+import { SPECIAL_HAND_SIZE } from '@shared/mode'
+import { SPECIAL_DECK } from '@shared/specialCards'
 import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
 import { memo } from 'react'
 import { CardFace } from './CardFace'
+import { EffectText } from './EffectText'
+import { SpecialCardFace } from './SpecialCardFace'
+import { SPECIAL_GROUPS, SPECIAL_NAMES, SPECIAL_THEMES } from './specialLabels'
+import { COMBO_LABELS } from './comboLabels'
 import { Modal } from './Modal'
 
 type RulesModalProps = {
   open: boolean
   onClose: () => void
-}
-
-const COMBO_LABELS: Record<ComboKey, string> = {
-  runSameColor: 'Sequência da mesma cor',
-  three: 'Trinca',
-  run: 'Sequência',
-  sameColor: 'Mesma cor',
-  sum: 'Soma',
 }
 
 /** Every figure comes from the shared rules, so the panel cannot drift from the game. */
@@ -35,7 +33,7 @@ function ComboExample({ cards }: { cards: Card[] }) {
     <div aria-hidden className="flex gap-1 shrink-0">
       {cards.map((card) => (
         <div key={card.id} className="w-9 h-12 md:w-10 md:h-14 rounded">
-          <CardFace card={card} valueClassName="text-base md:text-lg" />
+          <CardFace card={card} />
         </div>
       ))}
     </div>
@@ -64,7 +62,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
     <Modal open={open} title="Como jogar" onClose={onClose} className="xl:max-w-5xl">
       {/* One column by default; rules on the left and combinations on the right once there is
           room. Two columns start at xl so the wider panel still clears the viewport edges.
-          The first two sections are grouped so the stacked order is kept. */}
+          The rules are grouped so the stacked order is kept. */}
       <div className="mt-5 text-base tracking-normal flex flex-col gap-6 xl:grid xl:grid-cols-2 xl:gap-8 xl:items-start">
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-3">
@@ -80,13 +78,31 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
           </section>
 
           <section className="flex flex-col gap-2">
+            <SectionTitle>Na sua vez</SectionTitle>
+            <p className="text-white/80">
+              Escolha uma <b className="text-white">carta da mão</b> e depois a <b className="text-white">pedra</b> onde
+              quer jogá-la. Tocar na carta de novo cancela a escolha.
+            </p>
+          </section>
+
+          <section className="flex flex-col gap-2">
             <SectionTitle>Como conquistar uma pedra</SectionTitle>
             <p className="text-white/80">
               Cada lado da pedra recebe até <b className="text-white">{CARDS_PER_STONE_SIDE} cartas</b>. Quando os dois
-              lados estão completos, leva a pedra quem fez mais pontos.
+              lados estão completos, leva a pedra quem tem a melhor combinação.
             </p>
             <p className="text-white/80">
-              Empate nos pontos? A pedra vai para <b className="text-white">quem completou primeiro</b>.
+              Mesma combinação? Decide a <b className="text-white">soma das cartas</b>. Se a soma também empatar, a pedra
+              vai para <b className="text-white">quem completou primeiro</b>.
+            </p>
+            <p className="text-white/80">
+              Completou o seu lado e as cartas da mesa provam que o oponente não vence mais? Você pode{' '}
+              <b className="text-white">reivindicar a pedra</b> na sua vez, antes de jogar a carta. Ela fica fechada, e
+              quem não tiver onde jogar passa a vez.
+            </p>
+            <p className="text-white/80">
+              O aviso <b className="text-white">em risco</b> marca, na sua vez, as pedras que o oponente já pode
+              reivindicar.
             </p>
           </section>
 
@@ -126,8 +142,59 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
             ))}
           </ol>
           <p className="text-xs text-zinc-500">
-            O bônus da combinação soma com o valor das cartas. Sem combinação, vale só a soma.
+            Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
           </p>
+        </section>
+
+        <section className="flex flex-col gap-3 xl:col-span-2">
+          <SectionTitle>Modo com cartas especiais</SectionTitle>
+          <ul className="list-disc pl-5 flex flex-col gap-1.5 text-white/80 marker:text-emerald-500">
+            <li>
+              São <b className="text-white">{SPECIAL_HAND_SIZE} cartas na mão</b> e um segundo baralho, com{' '}
+              {SPECIAL_DECK.length} cartas especiais. Depois de jogar, você escolhe de qual comprar.
+            </li>
+            <li>
+              Você só pode estar <b className="text-white">uma carta especial à frente</b> do oponente.
+            </li>
+            <li>
+              A pedra completa <b className="text-white">não se resolve sozinha</b>: quem está ganhando a reivindica no
+              início da sua vez. Até lá, o outro lado ainda pode reagir.
+            </li>
+            <li>
+              Sem carta normal para jogar? Você pode <b className="text-white">passar a vez</b>. Se os dois passarem
+              seguidos, as pedras abertas são decididas como estão.
+            </li>
+          </ul>
+          <div className="grid gap-4 xl:grid-cols-3">
+            {SPECIAL_GROUPS.map((group) => (
+              <div key={group.title} className="flex flex-col gap-2">
+                <h4 className="text-sm font-semibold">{group.title}</h4>
+                <p className="text-xs text-zinc-400">{group.description}</p>
+                <ul className="flex flex-col gap-2">
+                  {group.kinds.map((kind) => {
+                    const copies = SPECIAL_DECK.filter((card) => card.special === kind).length
+                    return (
+                      <li
+                        key={kind}
+                        className={`flex items-center gap-3 rounded-md border bg-linear-to-r to-zinc-950/40 p-2 ${SPECIAL_THEMES[kind].panel}`}
+                      >
+                        <div aria-hidden className="w-9 h-12 md:w-10 md:h-14 shrink-0">
+                          <SpecialCardFace kind={kind} />
+                        </div>
+                        <p className="min-w-0 text-sm leading-snug text-white/70">
+                          <b className={`block ${SPECIAL_THEMES[kind].accent}`}>
+                            {SPECIAL_NAMES[kind]}
+                            {copies > 1 && ` (${copies})`}
+                          </b>
+                          <EffectText kind={kind} />
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </Modal>

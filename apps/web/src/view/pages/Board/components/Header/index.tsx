@@ -1,15 +1,23 @@
 import { FaCircleQuestion } from 'react-icons/fa6'
+import { Scoreboard } from '../../../../components/Scoreboard'
+import { TurnCorner } from '../../../../components/TurnCorner'
+import type { Turn } from '../../../../components/useTurn'
+import { winReasonText } from '../../../../components/winReasonText'
 import { useBoard } from '../BoardContext/useBoard'
 
-export function Header() {
-  const { deck, turnPlayer, winner, openRulesModal, startNewGame } = useBoard()
+const NAMES = { top: 'TOP', bottom: 'BOTTOM' }
+
+export function Header({ turn }: { turn: Turn }) {
+  const { views, openRulesModal, startNewGame } = useBoard()
+  const { stones, mode, turn: turnPlayer, winner, deckCount, special } = views.top
 
   return (
     <div className="after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
-      <div className="flex h-10 md:h-12 2xl:h-14 justify-between items-center w-full">
-        <div className="w-1/3 flex items-center gap-1">
+      <div className="flex h-11 tall:h-17 roomy:h-12 justify-between items-center pl-2 gap-1.5 md:gap-2 w-full">
+        <div className="flex-1 flex items-center gap-1.5 md:gap-2">
           <button
-            className="font-medium px-2 hover:text-emerald-500 transition-colors"
+            type="button"
+            className="hover:text-emerald-500 transition-colors"
             onClick={openRulesModal}
             aria-label="Regras do jogo"
           >
@@ -19,7 +27,7 @@ export function Header() {
           {winner && (
             <button
               type="button"
-              className="text-xs md:text-sm 2xl:text-base font-medium px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 transition-colors"
+              className="whitespace-nowrap text-xs md:text-sm 2xl:text-base font-medium px-1.5 md:px-2 py-1 rounded-md bg-emerald-700 hover:bg-emerald-600 transition-colors"
               onClick={startNewGame}
             >
               Novo jogo
@@ -27,12 +35,17 @@ export function Header() {
           )}
         </div>
 
-        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl flex text-orange-500 justify-center w-2/3 font-medium text-center">
-          {(winner && <span>{winner.toUpperCase()} WIN!</span>) || <span>{turnPlayer.toUpperCase()} TURN</span>}
-        </div>
+        <Scoreboard stones={stones} mode={mode} up="top" down="bottom" names={NAMES} />
 
-        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl font-medium px-2 text-end w-1/3">
-          CARDS {deck.length}
+        <div className="flex-1 flex h-full justify-end">
+          <TurnCorner
+            deckCount={deckCount}
+            special={special}
+            headline={winner ? `${winner.toUpperCase()} WIN!` : `${turnPlayer.toUpperCase()} TURN`}
+            detail={winner ? null : turn.prompt}
+            fallback={winner ? winReasonText(stones, winner) : 'Escolha uma carta'}
+            side={(winner || turnPlayer) === 'top' ? 'up' : 'down'}
+          />
         </div>
       </div>
     </div>

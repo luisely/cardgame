@@ -1,30 +1,37 @@
-import { ConfettiComp } from '../../components/ConfettiComp'
+import type { GameMode } from '@shared/mode'
+import { MatchResult } from '../../components/MatchResult'
+import { winReasonText } from '../../components/winReasonText'
 import { BoardProvider } from './components/BoardContext'
 import { useBoard } from './components/BoardContext/useBoard'
 import { RulesModal } from '../../components/RulesModal'
+import { BoardMotion } from '../../motion/BoardMotion'
 import { Layout } from './layout'
-import { DndProvider } from 'react-dnd'
-import { HTML5Backend } from 'react-dnd-html5-backend'
 
 /** Connects the local board context to the presentational overlays. */
 function BoardOverlays() {
-  const { winner, isRulesModalOpen, closeRulesModal } = useBoard()
+  const { views, isRulesModalOpen, closeRulesModal } = useBoard()
+  const { stones, winner } = views.top
 
   return (
     <>
       <RulesModal open={isRulesModalOpen} onClose={closeRulesModal} />
-      <ConfettiComp message={winner ? `${winner.toUpperCase()} WIN` : ''} />
+      {/* Whoever wins is in front of this screen, so it always celebrates, in their colour. */}
+      <MatchResult
+        message={winner ? `${winner.toUpperCase()} WIN` : ''}
+        reason={winner ? winReasonText(stones, winner) : ''}
+        tone={winner === 'top' ? 'amber' : 'emerald'}
+      />
     </>
   )
 }
 
-export function Board() {
+export function Board({ mode }: { mode: GameMode }) {
   return (
-    <DndProvider backend={HTML5Backend}>
-      <BoardProvider>
+    <BoardProvider mode={mode}>
+      <BoardMotion>
         <Layout />
         <BoardOverlays />
-      </BoardProvider>
-    </DndProvider>
+      </BoardMotion>
+    </BoardProvider>
   )
 }

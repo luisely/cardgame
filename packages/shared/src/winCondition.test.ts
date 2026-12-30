@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findWinner, STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from './winCondition'
+import { findMatchPoints, findWinner, findWinReason, STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from './winCondition'
 import { createStones } from './createStones'
 import { Player } from './player'
 import { Stone } from './stone'
@@ -88,5 +88,36 @@ describe('findWinner — runs broken by unclaimed stones', () => {
   it('does not wrap around from the last stone to the first', () => {
     // top holds 6, 7 and 1: adjacent only if the board were circular
     expect(findWinner(board('t....tt'))).toBe('')
+  })
+})
+
+describe('findMatchPoints', () => {
+  it('is empty while no single stone can end the match', () => {
+    expect(findMatchPoints(board('t.b....'), 'top')).toEqual([])
+  })
+
+  it('finds the stones on either end of, or inside, a run', () => {
+    expect(findMatchPoints(board('..tt...'), 'top')).toEqual([1, 4])
+    expect(findMatchPoints(board('t.t....'), 'top')).toEqual([1])
+  })
+
+  it('counts every open stone once three are held', () => {
+    expect(findMatchPoints(board('b.b.bt.'), 'bottom')).toEqual([1, 3, 6])
+  })
+
+  it('is separate for each player', () => {
+    expect(findMatchPoints(board('tt.bb..'), 'top')).toEqual([2])
+    expect(findMatchPoints(board('tt.bb..'), 'bottom')).toEqual([2, 5])
+  })
+
+  it('is empty once the match is decided', () => {
+    expect(findMatchPoints(board('ttt.b..'), 'top')).toEqual([])
+  })
+})
+
+describe('findWinReason', () => {
+  it('tells a run from a total', () => {
+    expect(findWinReason(board('.ttt...'), 'top')).toBe('adjacent')
+    expect(findWinReason(board('tt.t.t.'), 'top')).toBe('total')
   })
 })

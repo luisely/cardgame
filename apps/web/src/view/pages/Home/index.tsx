@@ -1,19 +1,25 @@
 import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
+import type { GameMode } from '@shared/mode'
 import { useState } from 'react'
 import { FaCircleQuestion } from 'react-icons/fa6'
 import { createRoomId, extractRoomId, goToRoom } from '../../../mp/room'
 import { GameLogo } from '../../components/GameLogo'
+import { MODE_LABELS } from '../../components/modeLabels'
 import { RulesModal } from '../../components/RulesModal'
 
 /** Room codes are hex ids, but hand-typed room names are accepted too. */
 const ROOM_CODE = /^[a-zA-Z0-9_-]{4,}$/
+
+const MODES: GameMode[] = ['classic', 'special']
 
 export function Home() {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [isRulesOpen, setIsRulesOpen] = useState(false)
 
-  const createRoom = () => goToRoom(createRoomId())
+  const [mode, setMode] = useState<GameMode>('classic')
+
+  const createRoom = () => goToRoom(createRoomId(), mode)
 
   const joinRoom = (event: React.FormEvent) => {
     event.preventDefault()
@@ -28,7 +34,7 @@ export function Home() {
 
   const playLocal = () => {
     const url = new URL(window.location.href)
-    url.search = '?local=1'
+    url.search = mode === 'classic' ? '?local=1' : `?local=1&mode=${mode}`
     window.location.assign(url.toString())
   }
 
@@ -48,6 +54,28 @@ export function Home() {
         </header>
 
         <section className="w-full flex flex-col gap-5 rounded-xl border border-zinc-700 bg-linear-to-b from-zinc-900 to-zinc-800/40 p-5 md:p-6 shadow-2xl">
+          <fieldset>
+            <legend className="mb-2 text-sm text-zinc-300">Modo da partida, online ou local</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950/60 p-1">
+              {MODES.map((option) => (
+                <label
+                  key={option}
+                  className="flex cursor-pointer items-center justify-center rounded-md px-2 py-2 text-center text-xs md:text-sm leading-tight text-zinc-400 transition-colors hover:text-white has-checked:bg-zinc-700 has-checked:text-emerald-300 has-focus-visible:outline-2 has-focus-visible:outline-emerald-400"
+                >
+                  <input
+                    type="radio"
+                    name="mode"
+                    value={option}
+                    checked={mode === option}
+                    onChange={() => setMode(option)}
+                    className="sr-only"
+                  />
+                  {MODE_LABELS[option]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <button
             type="button"
             onClick={createRoom}

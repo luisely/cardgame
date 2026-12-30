@@ -11,7 +11,8 @@
  * reach x≈4.9 and x≈123.1 and everything stays inside the 128x104 viewBox.
  */
 
-const DIAMOND_PATH =
+/** The brand motif, also printed on the back of the cards. */
+export const DIAMOND_PATH =
   'M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z'
 
 /** Scale that fits the 24x24 diamond motif inside a card face. */

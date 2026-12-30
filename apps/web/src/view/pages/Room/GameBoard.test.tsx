@@ -1,30 +1,32 @@
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act } from 'react'
-import { render, screen, cleanup } from '@testing-library/react'
-import { DndProvider } from 'react-dnd'
-import { HTML5Backend } from 'react-dnd-html5-backend'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { createStones } from '@shared/createStones'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
-import { ConfettiComp } from '../../components/ConfettiComp'
+import type { GameActions } from '../../components/useTurn'
 import { GameBoard } from './GameBoard'
-
-vi.mock('react-confetti', () => ({ default: () => <div data-testid="confetti-particles" /> }))
-
-// The particles are lazy-loaded; resolve the chunk once so the tests can assert synchronously.
-beforeAll(async () => {
-  render(<ConfettiComp message="warm-up" />)
-  await screen.findByTestId('confetti-particles')
-  cleanup()
-})
 
 afterEach(cleanup)
 
 const REMATCH_DELAY_MS = 5000
 
+function makeActions(overrides: Partial<GameActions> = {}): GameActions {
+  return {
+    placeCard: vi.fn(),
+    claimStone: vi.fn(),
+    playSpecial: vi.fn(),
+    drawCard: vi.fn(),
+    returnCards: vi.fn(),
+    pass: vi.fn(),
+    ...overrides,
+  }
+}
+
 function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
   return {
     phase: 'playing',
+    mode: 'classic',
     mySeat: 'bottom',
     turn: 'bottom',
     myHand: [],
@@ -33,6 +35,7 @@ function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
     stones: createStones(),
     winner: '',
     opponentConnected: true,
+    special: null,
     ...overrides,
   }
 }
@@ -44,9 +47,7 @@ function finished(seat: Player, winner: Player, overrides: Partial<PlayerView> =
 
 function renderBoard(view: PlayerView, onRematch = vi.fn(), isOnline = true) {
   const result = render(
-    <DndProvider backend={HTML5Backend}>
-      <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onRematch={onRematch} />
-    </DndProvider>,
+    <GameBoard view={view} isOnline={isOnline} actions={makeActions()} onRematch={onRematch} />,
   )
   return { ...result, onRematch }
 }
@@ -128,11 +129,7 @@ describe('GameBoard rematch button', () => {
       act(() => vi.advanceTimersByTime(REMATCH_DELAY_MS))
       expect(rematchButton()).not.toBeNull()
 
-      rerender(
-        <DndProvider backend={HTML5Backend}>
-          <GameBoard view={makeView()} isOnline onPlace={vi.fn()} onRematch={vi.fn()} />
-        </DndProvider>,
-      )
+      rerender(<GameBoard view={makeView()} isOnline actions={makeActions()} onRematch={vi.fn()} />)
       expect(rematchButton()).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -155,25 +152,201 @@ describe('GameBoard connection', () => {
   })
 })
 
+describe('GameBoard playing a card', () => {
+  const hand = [
+    { id: '1red', cardValue: 1, color: 'red' as const },
+    { id: '7blue', cardValue: 7, color: 'blue' as const },
+  ]
+  const cards = () => screen.getAllByTestId('card')
+  const targets = () => screen.queryAllByRole('button', { name: /jogar a carta na pedra/i })
+
+  function renderHand(overrides: Partial<PlayerView> = {}) {
+    const onPlace = vi.fn()
+    const board = (view: PlayerView) => <GameBoard view={view} isOnline actions={makeActions({ placeCard: onPlace })} onRematch={vi.fn()} />
+    const { rerender } = render(board(makeView({ myHand: hand, ...overrides })))
+    return { onPlace, update: (next: Partial<PlayerView>) => rerender(board(makeView({ myHand: hand, ...next }))) }
+  }
+
+  it('offers the stones only after a card is picked', () => {
+    renderHand()
+    expect(targets()).toHaveLength(0)
+    fireEvent.click(cards()[0])
+    expect(targets()).toHaveLength(7)
+  })
+
+  it('plays the picked card once, on the chosen stone', () => {
+    const { onPlace } = renderHand()
+    fireEvent.click(cards()[1])
+    fireEvent.click(targets()[2])
+    expect(onPlace.mock.calls).toEqual([[2, '7blue']])
+    // The selection is spent, so a second tap cannot send the play again.
+    expect(targets()).toHaveLength(0)
+  })
+
+  it('switches cards, and puts one back when tapped again', () => {
+    renderHand()
+    fireEvent.click(cards()[0])
+    fireEvent.click(cards()[1])
+    expect(cards().map((card) => card.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
+    fireEvent.click(cards()[1])
+    expect(targets()).toHaveLength(0)
+  })
+
+  it('skips stones whose side of mine is full, whichever seat I hold', () => {
+    const stones = createStones()
+    stones[0].top.cards = [1, 2, 3].map((n) => ({ id: `${n}zinc`, cardValue: n, color: 'zinc' as const }))
+    renderHand({ stones, mySeat: 'top', turn: 'top' })
+    fireEvent.click(cards()[0])
+    expect(targets()).toHaveLength(6)
+  })
+
+  it('drops the selection when the turn is lost', () => {
+    const { update } = renderHand()
+    fireEvent.click(cards()[0])
+    update({ turn: 'top' })
+    expect(targets()).toHaveLength(0)
+  })
+})
+
+describe('GameBoard stone results', () => {
+  const card = (cardValue: number, color: 'red' | 'blue' | 'green') => ({
+    id: `${cardValue}${color}`,
+    cardValue,
+    color,
+  })
+  const three = { cards: [card(6, 'red'), card(6, 'blue'), card(6, 'green')], points: 418 }
+  const sum = { cards: [card(1, 'red'), card(5, 'blue'), card(9, 'red')], points: 15 }
+
+  function renderStone(overrides: Partial<PlayerView['stones'][number]>) {
+    const stones = createStones()
+    stones[0] = { ...stones[0], ...overrides }
+    renderBoard(makeView({ stones }))
+  }
+
+  it('names the combination as soon as one side is complete', () => {
+    renderStone({ bottom: three })
+    expect(screen.getByTitle('Trinca').textContent).toBe('Trinca')
+  })
+
+  it('adds the card values only when both sides have the same combination', () => {
+    const lower = { cards: [card(2, 'red'), card(2, 'blue'), card(2, 'green')], points: 406 }
+    renderStone({ top: lower, bottom: three, winner: 'bottom' })
+    expect(screen.getByTitle('Trinca soma 6')).not.toBeNull()
+    expect(screen.getByTitle('Trinca soma 18')).not.toBeNull()
+  })
+
+  it('announces who owns a claimed stone', () => {
+    renderStone({ top: sum, bottom: three, winner: 'bottom' })
+    expect(screen.getByText('Pedra 1: VOCÊ')).not.toBeNull()
+    expect(screen.getByText('Pedra 2')).not.toBeNull()
+  })
+
+  it('explains a tie on the winning side only', () => {
+    renderStone({ top: { ...three }, bottom: three, winner: 'top', firstToComplete: 'top' })
+    expect(screen.getAllByTitle(/completou primeiro/)).toHaveLength(1)
+  })
+})
+
+describe('GameBoard claiming a stone', () => {
+  const run = [7, 8, 9].map((n) => ({ id: `${n}red`, cardValue: n, color: 'red' as const }))
+  const claimButtons = () => screen.queryAllByRole('button', { name: /reivindicar a pedra/i })
+
+  function renderClaimable(overrides: Partial<PlayerView> = {}, isOnline = true) {
+    const stones = createStones()
+    stones[3] = { ...stones[3], bottom: { cards: run, points: 524 }, totalCardsStone: 3 }
+    const onClaim = vi.fn()
+    render(
+      <GameBoard
+        view={makeView({ stones, ...overrides })}
+        isOnline={isOnline}
+        actions={makeActions({ claimStone: onClaim })}
+        onRematch={vi.fn()}
+      />,
+    )
+    return onClaim
+  }
+
+  it('offers only the stones that can be claimed', () => {
+    const onClaim = renderClaimable()
+    expect(claimButtons()).toHaveLength(1)
+    fireEvent.click(claimButtons()[0])
+    expect(onClaim).toHaveBeenCalledWith(3)
+  })
+
+  it('offers nothing on the opponent\'s turn or while disconnected', () => {
+    renderClaimable({ turn: 'top' })
+    expect(claimButtons()).toHaveLength(0)
+    cleanup()
+    renderClaimable({}, false)
+    expect(claimButtons()).toHaveLength(0)
+  })
+
+  it('never offers the opponent\'s side to me', () => {
+    renderClaimable({ mySeat: 'top', turn: 'top' })
+    expect(claimButtons()).toHaveLength(0)
+  })
+})
+
+describe('GameBoard stones at risk', () => {
+  const run = [7, 8, 9].map((n) => ({ id: `${n}red`, cardValue: n, color: 'red' as const }))
+  const warnings = () => screen.queryAllByText(/adversário já pode reivindicar a pedra/i)
+
+  function renderThreat(overrides: Partial<PlayerView> = {}) {
+    const stones = createStones()
+    stones[3] = { ...stones[3], top: { cards: run, points: 524 }, totalCardsStone: 3 }
+    renderBoard(makeView({ stones, ...overrides }))
+  }
+
+  it('warns on my turn of what the opponent may claim next', () => {
+    renderThreat()
+    expect(warnings().map((warning) => warning.textContent)).toEqual(['O adversário já pode reivindicar a pedra 4'])
+    expect(screen.queryByRole('button', { name: /reivindicar a pedra/i })).toBeNull()
+  })
+
+  it('says nothing while the opponent plays, nor about my own claims', () => {
+    renderThreat({ turn: 'top' })
+    expect(warnings()).toHaveLength(0)
+    cleanup()
+    renderThreat({ mySeat: 'top', turn: 'top' })
+    expect(warnings()).toHaveLength(0)
+  })
+})
+
+describe('GameBoard score', () => {
+  const claimed = (winners: Record<number, Player>) =>
+    createStones().map((stone, index) => ({ ...stone, winner: winners[index] ?? null }))
+
+  it('reads the stones from my perspective, whichever seat I hold', () => {
+    renderBoard(makeView({ mySeat: 'top', stones: claimed({ 0: 'top', 1: 'bottom', 3: 'top' }) }))
+    expect(screen.getByText('Pedras: 2 para você, 1 para o oponente.')).not.toBeNull()
+    expect(screen.queryByText(/falta 1/i)).toBeNull()
+  })
+
+  it('warns next to the hand of whoever is one stone away', () => {
+    renderBoard(makeView({ stones: claimed({ 2: 'top', 3: 'top' }) }))
+    expect(screen.getByText('Falta 1 pedra para o oponente')).not.toBeNull()
+    expect(screen.queryByText('Falta 1 pedra para você')).toBeNull()
+  })
+
+  it('warns on both hands when both are one stone away', () => {
+    renderBoard(makeView({ stones: claimed({ 0: 'top', 1: 'top', 3: 'bottom', 4: 'bottom' }) }))
+    expect(screen.getByText('Falta 1 pedra para o oponente')).not.toBeNull()
+    expect(screen.getByText('Falta 1 pedra para você')).not.toBeNull()
+  })
+})
+
 describe('GameBoard end of match', () => {
-  it('celebrates only for the winner', () => {
+  // The overlay has its own tests; here only the header, which stays after it is gone.
+  it('tells each player their own result', () => {
     renderBoard(finished('bottom', 'bottom'))
-    // Announced twice on purpose: in the header status and in the overlay banner.
-    expect(screen.getAllByText(/VOCÊ VENCEU/)).toHaveLength(2)
-    expect(screen.queryByText(/VOCÊ PERDEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).not.toBeNull()
-  })
-
-  it('announces the loss without particles', () => {
+    expect(screen.getByText(/VOCÊ VENCEU/)).not.toBeNull()
+    cleanup()
     renderBoard(finished('bottom', 'top'))
-    expect(screen.getAllByText(/VOCÊ PERDEU/)).toHaveLength(2)
-    expect(screen.queryByText(/VOCÊ VENCEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).toBeNull()
+    expect(screen.getByText(/VOCÊ PERDEU/)).not.toBeNull()
   })
 
-  it('shows neither banner nor particles mid-match', () => {
+  it('announces nothing mid-match', () => {
     renderBoard(makeView())
     expect(screen.queryByText(/VOCÊ VENCEU|VOCÊ PERDEU/)).toBeNull()
-    expect(screen.queryByTestId('confetti-particles')).toBeNull()
   })
 })

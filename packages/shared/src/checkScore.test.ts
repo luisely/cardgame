@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { checkScore } from './checkScore'
+import { checkScore, findCombo } from './checkScore'
+import { COMBO_EXAMPLES } from './comboExamples'
 import { Card, CardColor } from './card'
+import { CARDS_PER_STONE_SIDE } from './createStones'
+import { CARD_VALUES } from './deck'
 
 const card = (cardValue: number, color: CardColor): Card => ({
   id: `${cardValue}${color}`,
@@ -32,5 +35,21 @@ describe('checkScore', () => {
 
   it('sorts the cards internally regardless of input order', () => {
     expect(checkScore([card(2, 'blue'), card(3, 'blue'), card(1, 'blue')])).toBe(500)
+  })
+})
+
+describe('findCombo', () => {
+  it.each(COMBO_EXAMPLES)('names $key, in any card order', ({ key, cards }) => {
+    expect(findCombo(cards)).toBe(key)
+    expect(findCombo([...cards].reverse())).toBe(key)
+  })
+})
+
+describe('combination ranking', () => {
+  it('is never overturned by card values, as the rules tell players', () => {
+    const highestSum = Math.max(...CARD_VALUES) * CARDS_PER_STONE_SIDE
+    COMBO_EXAMPLES.slice(1).forEach((worse, index) => {
+      expect(COMBO_EXAMPLES[index].bonus - worse.bonus).toBeGreaterThan(highestSum)
+    })
   })
 })

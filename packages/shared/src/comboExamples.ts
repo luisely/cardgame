@@ -1,7 +1,5 @@
 import { Card, CardColor } from './card'
-import { COMBO_POINTS } from './checkScore'
-
-export type ComboKey = 'runSameColor' | 'three' | 'run' | 'sameColor' | 'sum'
+import { COMBO_POINTS, type ComboKey } from './checkScore'
 
 export type ComboExample = {
   key: ComboKey

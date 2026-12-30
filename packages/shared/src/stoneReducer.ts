@@ -1,46 +1,83 @@
 import { produce } from 'immer'
-import { Stone } from './stone'
-import { Card } from './card'
+import { bestHand } from './bestHand'
+import type { StoneCard } from './card'
+import { createStones, isSideComplete } from './createStones'
 import { Player } from './player'
-import { checkScore } from './checkScore'
-import { createStones, CARDS_PER_STONE_SIDE } from './createStones'
-
-const CARDS_TO_RESOLVE_STONE = CARDS_PER_STONE_SIDE * 2
+import { isNormal, type SpellKind } from './specialCards'
+import { Stone } from './stone'
 
 export type StoneAction =
-  | { type: 'ADD_CARD'; payload: { stoneIndex: number; card: Card; player: Player } }
+  | {
+      type: 'ADD_CARD'
+      payload: {
+        stoneIndex: number
+        card: StoneCard
+        player: Player
+        /** Leaves a full stone open until someone claims it, as the special mode plays. */
+        isManual?: boolean
+      }
+    }
+  | { type: 'REMOVE_CARD'; payload: { stoneIndex: number; cardId: string; player: Player } }
+  | { type: 'CAST_SPELL'; payload: { stoneIndex: number; spell: SpellKind } }
+  | { type: 'CLAIM_STONE'; payload: { stoneIndex: number; player: Player } }
   | { type: 'RESET' }
 
-export const reducer = (state: Stone[], action: StoneAction): Stone[] => {
-  if (action.type === 'RESET') {
-    return createStones()
+const PLAYERS: Player[] = ['top', 'bottom']
+
+/** Normal cards by value. A diamond has none of its own, so it goes last. */
+const orderOf = (card: StoneCard) => (isNormal(card) ? card.cardValue : Infinity)
+
+/** Recomputes everything that follows from the cards and spells on the stone. */
+function settle(stone: Stone) {
+  const isSumOnly = stone.spells.includes('nullify')
+
+  for (const player of PLAYERS) {
+    const side = stone[player]
+    side.cards.sort((a, b) => (orderOf(a) === orderOf(b) ? 0 : orderOf(a) - orderOf(b)))
+    // Combinations only exist on a complete side; until then it is worth its values.
+    const hand = bestHand({ cards: side.cards, isSumOnly: isSumOnly || !isSideComplete(stone, player) })
+    side.points = hand?.points ?? 0
   }
+  stone.totalCardsStone = stone.top.cards.length + stone.bottom.cards.length
+
+  // The race is what breaks a tie. A side that lost a card, or that symmetry reopened, is
+  // out of it, and whoever is still complete takes the lead.
+  if (stone.firstToComplete && !isSideComplete(stone, stone.firstToComplete)) stone.firstToComplete = null
+  stone.firstToComplete ??= PLAYERS.find((player) => isSideComplete(stone, player)) ?? null
+}
+
+/** Owner of a stone with both sides complete. */
+function winnerOf(stone: Stone): Player | null {
+  if (stone.top.points === stone.bottom.points) return stone.firstToComplete
+  return stone.top.points > stone.bottom.points ? 'top' : 'bottom'
+}
+
+export const reducer = (state: Stone[], action: StoneAction): Stone[] => {
+  if (action.type === 'RESET') return createStones()
 
   return produce(state, (draft) => {
-    const { stoneIndex, card, player } = action.payload
-    const stone = draft[stoneIndex]
+    const stone = draft[action.payload.stoneIndex]
 
-    stone[player].cards.push(card)
-    stone[player].cards.sort((a, b) => a.cardValue - b.cardValue)
-    stone[player].points += card.cardValue
-    stone.totalCardsStone++
-
-    if (stone[player].cards.length === CARDS_PER_STONE_SIDE) {
-      stone[player].points += checkScore(stone[player].cards)
-      // Record the race, not just the fact: this is what breaks a points tie below.
-      if (!stone.firstToComplete) stone.firstToComplete = player
-    }
-
-    if (stone.totalCardsStone === CARDS_TO_RESOLVE_STONE) {
-      if (stone.top.points > stone.bottom.points) {
-        stone.winner = 'top'
-      } else if (stone.top.points < stone.bottom.points) {
-        stone.winner = 'bottom'
-      } else {
-        // Equal points: the side that filled the stone first takes it. Both sides are
-        // necessarily complete here, so this always yields an owner.
-        stone.winner = stone.firstToComplete
+    switch (action.type) {
+      case 'CLAIM_STONE':
+        stone.winner = action.payload.player
+        break
+      case 'CAST_SPELL':
+        stone.spells.push(action.payload.spell)
+        settle(stone)
+        break
+      case 'REMOVE_CARD': {
+        const side = stone[action.payload.player]
+        side.cards = side.cards.filter((card) => card.id !== action.payload.cardId)
+        settle(stone)
+        break
       }
+      case 'ADD_CARD':
+        stone[action.payload.player].cards.push(action.payload.card)
+        settle(stone)
+        if (!action.payload.isManual && PLAYERS.every((player) => isSideComplete(stone, player))) {
+          stone.winner = winnerOf(stone)
+        }
     }
   })
 }

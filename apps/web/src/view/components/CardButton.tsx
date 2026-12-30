@@ -1,55 +1,49 @@
-import { ComponentProps, memo } from 'react'
-import { Card } from '@shared/card'
-import { Player } from '@shared/player'
-import { useDrag } from 'react-dnd'
+import { memo } from 'react'
+import type { AnyCard } from '@shared/card'
 import { twMerge } from 'tailwind-merge'
 
-import { CardFace } from './CardFace'
+import type { BoardSide } from './PlayedCard'
+import { AnyCardFace } from './SpecialCardFace'
 
-type CardButtonProps = ComponentProps<'button'> & {
-  card: Card
+type CardButtonProps = {
+  card: AnyCard
   isDisabled: boolean
-  player: Player
+  isSelected: boolean
+  side: BoardSide
+  /** Receives the element too, so the play can later take off from where it is. */
+  onSelect: (card: AnyCard, element: HTMLElement) => void
 }
 
+/** A card in the hand. Tapping picks it; the stone is chosen afterwards. */
 export const CardButton = memo(function CardButton({
   card,
   isDisabled,
-  player,
-  ...props
+  isSelected,
+  side,
+  onSelect,
 }: CardButtonProps) {
-  const [{ isDragging }, drag] = useDrag(
-    () => ({
-      type: player,
-      item: { card, player },
-      canDrag: !isDisabled,
-      collect: (monitor) => ({
-        isDragging: monitor.isDragging(),
-        handlerId: monitor.getHandlerId(),
-      }),
-    }),
-    [card, player, isDisabled],
-  )
-
   return (
     <button
-      {...props}
-      ref={(node) => {
-        drag(node)
-      }}
-      data-testid={`card`}
-      data-d={isDragging}
+      data-testid="card"
+      data-side={side}
       type="button"
       disabled={isDisabled}
+      aria-pressed={isSelected}
+      onClick={(event) => onSelect(card, event.currentTarget)}
       className={twMerge(
-        'text-center w-14 h-20 md:w-20 md:h-28 text-3xl md:text-4xl',
-        'rounded-md ',
+        // Phones: as wide as the number of cards allows, see CardsPlayer.
+        'block w-(--hand-card) aspect-[7/10] md:w-20',
+        // No double-tap zoom, which would swallow quick taps on phones.
+        'rounded-md touch-manipulation disabled:cursor-not-allowed',
         'transition-all hover:bg-slate-100',
-        'data-[d=true]:opacity-20 disabled:cursor-not-allowed cursor-grab',
-        'animate-slideDownAndFade',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
+        // Cards lift towards the board, which is below the hand drawn on top.
+        isSelected
+          ? 'bg-slate-100 ring-2 ring-emerald-400 -translate-y-3 data-[side=up]:translate-y-3'
+          : 'motion-safe:group-hover:enabled:-translate-y-1 motion-safe:group-hover:enabled:data-[side=up]:translate-y-1',
       )}
     >
-      <CardFace card={card} />
+      <AnyCardFace card={card} />
     </button>
   )
 })

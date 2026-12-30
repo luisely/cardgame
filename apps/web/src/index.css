@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @config '../tailwind.config.js';
 
+/* Tall enough for a second line in the header without pushing the hand off the screen. */
+@custom-variant tall (@media (min-height: 720px));
+/* Room beside the largest hand and above the stones for the corner of the decks. */
+@custom-variant roomy (@media (min-width: 80rem) and (min-height: 700px));
+
 /* Self-hosted so the first paint does not wait on a third-party stylesheet. Latin only. */
 @font-face {
   font-family: 'JetBrains Mono';
@@ -28,7 +33,7 @@ body {
  * they fall back to the browser default. Put it back.
  *
  * It lives in `base` on purpose: utilities win over base regardless of specificity,
- * so components that need another cursor (a draggable card uses `cursor-grab`, a
+ * so components that need another cursor (a
  * disabled control uses `cursor-not-allowed`) keep overriding this.
  */
 @layer base {
@@ -60,14 +65,131 @@ body {
 }
 
 
-.stones {
-  @apply
-  mt-1 w-full
-  bg-linear-to-tr from-zinc-900 to-zinc-800
-  border-b border-b-gray-600
-  rounded
-  p-1 text-sm
-  transition-all ease-in-out hover:text-emerald-600 hover:border-emerald-700 focus:border-emerald-700 focus:text-emerald-600 duration-300;
+/*
+ * The table: dark slate lit from above the stones, with a grain so the large empty areas
+ * do not look flat. The grain is an inline SVG, rasterised once by the browser.
+ */
+.table-surface {
+  /* The aura of the outer stones reaches past the edge on phones. Clipped, not hidden: that
+     would turn the table into a scroll container. */
+  overflow-x: clip;
+  background-color: var(--color-zinc-900);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 75% 60% at 50% 48%, #3d4246 0%, #2a2c2f 50%, transparent 100%);
+}
+
+/* A hand at the edge of the table: lit on its turn, in the shade otherwise. */
+.hand {
+  position: relative;
+  transition: filter 400ms;
+}
+
+.hand:not([data-turn='true']) {
+  filter: brightness(0.75);
+}
+
+.hand::before {
+  content: '';
+  position: absolute;
+  inset: -1.5rem 0 0;
+  background: radial-gradient(ellipse 45% 100% at 50% 100%, rgb(52 211 153 / 0.28), transparent 75%);
+  opacity: 0;
+  transition: opacity 400ms;
+  pointer-events: none;
+}
+
+.hand-up::before {
+  /* Fades on every side: the header above it is not the edge of the screen. */
+  inset: -1.5rem 15%;
+  background: radial-gradient(closest-side, rgb(251 191 36 / 0.25), transparent);
+}
+
+.hand[data-turn='true']::before {
+  opacity: 1;
+}
+
+/*
+ * Victory burst. Sideways and vertical motion sit on nested elements so each keeps its own
+ * easing, which is what turns two straight moves into an arc.
+ */
+.burst-drift,
+.burst-fall {
+  position: absolute;
+  animation-duration: var(--burst-time);
+  animation-delay: var(--burst-delay);
+  animation-fill-mode: both;
+}
+
+.burst-drift {
+  animation-name: burst-drift;
+  animation-timing-function: cubic-bezier(0.1, 0.7, 0.4, 1);
+}
+
+.burst-fall {
+  animation-name: burst-fall;
+}
+
+@keyframes burst-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--burst-x)); }
+}
+
+@keyframes burst-fall {
+  0% { transform: translateY(0) scale(0); opacity: 1; animation-timing-function: cubic-bezier(0.1, 0.8, 0.4, 1); }
+  30% { transform: translateY(var(--burst-up)) scale(1) rotate(calc(var(--burst-spin) * 0.3)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  85% { opacity: 1; }
+  100% { transform: translateY(65vh) scale(1) rotate(var(--burst-spin)); opacity: 0; }
+}
+
+/* Slow beams behind the title, in the colour of the winner. */
+.result-rays {
+  position: absolute;
+  width: 170vmax;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(currentColor 0deg 9deg, transparent 9deg 30deg);
+  mask-image: radial-gradient(circle, black 0%, transparent 42%);
+  opacity: 0.16;
+  animation: result-rays 60s linear infinite;
+}
+
+@keyframes result-rays {
+  to { transform: rotate(360deg); }
+}
+
+/* Aura of a claimed stone, in the colour of its owner: a halo that breathes and slow rays. */
+.stone-aura-glow,
+.stone-aura-rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.stone-aura-glow {
+  background: radial-gradient(closest-side, currentColor 35%, transparent);
+  opacity: 0.55;
+}
+
+.stone-aura-rays {
+  background: repeating-conic-gradient(currentColor 0deg 10deg, transparent 22deg 38deg, currentColor 45deg);
+  mask-image: radial-gradient(closest-side, black 55%, transparent);
+  opacity: 0.45;
+}
+
+/* Only transform and opacity move: up to seven of these run at once, on phones too. */
+@media (prefers-reduced-motion: no-preference) {
+  .stone-aura-glow {
+    animation: stone-aura-breathe 2.4s ease-in-out infinite alternate;
+  }
+
+  .stone-aura-rays {
+    animation: result-rays 14s linear infinite;
+  }
+}
+
+@keyframes stone-aura-breathe {
+  from { transform: scale(0.88); opacity: 0.4; }
+  to { transform: scale(1.12); opacity: 0.7; }
 }
 
 .btn-buy {
