@@ -41,3 +41,16 @@ export function findWinner(stones: Stone[]): Player | '' {
   }
   return ''
 }
+
+/**
+ * Indexes of the open stones that would each win the match for this player if claimed
+ * next. Empty when no single stone is enough, or when the match is already decided.
+ */
+export function findMatchPoints(stones: Stone[], player: Player): number[] {
+  if (findWinner(stones)) return []
+  return stones.flatMap((stone, index) => {
+    if (stone.winner) return []
+    const claimed = stones.map((other) => (other === stone ? { ...stone, winner: player } : other))
+    return findWinner(claimed) === player ? [index] : []
+  })
+}

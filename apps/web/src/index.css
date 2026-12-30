@@ -28,7 +28,7 @@ body {
  * they fall back to the browser default. Put it back.
  *
  * It lives in `base` on purpose: utilities win over base regardless of specificity,
- * so components that need another cursor (a draggable card uses `cursor-grab`, a
+ * so components that need another cursor (a
  * disabled control uses `cursor-not-allowed`) keep overriding this.
  */
 @layer base {
@@ -60,14 +60,45 @@ body {
 }
 
 
-.stones {
-  @apply
-  mt-1 w-full
-  bg-linear-to-tr from-zinc-900 to-zinc-800
-  border-b border-b-gray-600
-  rounded
-  p-1 text-sm
-  transition-all ease-in-out hover:text-emerald-600 hover:border-emerald-700 focus:border-emerald-700 focus:text-emerald-600 duration-300;
+/*
+ * The table: dark slate lit from above the stones, with a grain so the large empty areas
+ * do not look flat. The grain is an inline SVG, rasterised once by the browser.
+ */
+.table-surface {
+  background-color: var(--color-zinc-900);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 75% 60% at 50% 48%, #3d4246 0%, #2a2c2f 50%, transparent 100%);
+}
+
+/* A hand at the edge of the table: lit on its turn, in the shade otherwise. */
+.hand {
+  position: relative;
+  transition: filter 400ms;
+}
+
+.hand:not([data-turn='true']) {
+  filter: brightness(0.75);
+}
+
+.hand::before {
+  content: '';
+  position: absolute;
+  inset: -1.5rem 0 0;
+  background: radial-gradient(ellipse 45% 100% at 50% 100%, rgb(52 211 153 / 0.28), transparent 75%);
+  opacity: 0;
+  transition: opacity 400ms;
+  pointer-events: none;
+}
+
+.hand-up::before {
+  /* Fades on every side: the header above it is not the edge of the screen. */
+  inset: -1.5rem 15%;
+  background: radial-gradient(closest-side, rgb(251 191 36 / 0.25), transparent);
+}
+
+.hand[data-turn='true']::before {
+  opacity: 1;
 }
 
 .btn-buy {

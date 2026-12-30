@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Home } from './view/pages/Home'
 
-// Loaded on demand so the home screen does not ship drag-and-drop or the socket client.
+// Loaded on demand so the home screen does not ship the animations or the socket client.
 const Board = lazy(() => import('./view/pages/Board').then((m) => ({ default: m.Board })))
 const Room = lazy(() => import('./view/pages/Room').then((m) => ({ default: m.Room })))
 

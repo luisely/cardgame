@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest'
 import { act } from 'react'
-import { render, screen, cleanup } from '@testing-library/react'
-import { DndProvider } from 'react-dnd'
-import { HTML5Backend } from 'react-dnd-html5-backend'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { createStones } from '@shared/createStones'
 import type { PlayerView } from '@shared/protocol'
 import type { Player } from '@shared/player'
@@ -44,9 +42,7 @@ function finished(seat: Player, winner: Player, overrides: Partial<PlayerView> =
 
 function renderBoard(view: PlayerView, onRematch = vi.fn(), isOnline = true) {
   const result = render(
-    <DndProvider backend={HTML5Backend}>
-      <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onRematch={onRematch} />
-    </DndProvider>,
+    <GameBoard view={view} isOnline={isOnline} onPlace={vi.fn()} onRematch={onRematch} />,
   )
   return { ...result, onRematch }
 }
@@ -128,11 +124,7 @@ describe('GameBoard rematch button', () => {
       act(() => vi.advanceTimersByTime(REMATCH_DELAY_MS))
       expect(rematchButton()).not.toBeNull()
 
-      rerender(
-        <DndProvider backend={HTML5Backend}>
-          <GameBoard view={makeView()} isOnline onPlace={vi.fn()} onRematch={vi.fn()} />
-        </DndProvider>,
-      )
+      rerender(<GameBoard view={makeView()} isOnline onPlace={vi.fn()} onRematch={vi.fn()} />)
       expect(rematchButton()).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -152,6 +144,124 @@ describe('GameBoard connection', () => {
   it('locks my hand while disconnected, even on my turn', () => {
     renderBoard(makeView({ myHand: hand }), vi.fn(), false)
     expect(handCard().disabled).toBe(true)
+  })
+})
+
+describe('GameBoard playing a card', () => {
+  const hand = [
+    { id: '1red', cardValue: 1, color: 'red' as const },
+    { id: '7blue', cardValue: 7, color: 'blue' as const },
+  ]
+  const cards = () => screen.getAllByTestId('card')
+  const targets = () => screen.queryAllByRole('button', { name: /jogar a carta na pedra/i })
+
+  function renderHand(overrides: Partial<PlayerView> = {}) {
+    const onPlace = vi.fn()
+    const board = (view: PlayerView) => <GameBoard view={view} isOnline onPlace={onPlace} onRematch={vi.fn()} />
+    const { rerender } = render(board(makeView({ myHand: hand, ...overrides })))
+    return { onPlace, update: (next: Partial<PlayerView>) => rerender(board(makeView({ myHand: hand, ...next }))) }
+  }
+
+  it('offers the stones only after a card is picked', () => {
+    renderHand()
+    expect(targets()).toHaveLength(0)
+    fireEvent.click(cards()[0])
+    expect(targets()).toHaveLength(7)
+  })
+
+  it('plays the picked card once, on the chosen stone', () => {
+    const { onPlace } = renderHand()
+    fireEvent.click(cards()[1])
+    fireEvent.click(targets()[2])
+    expect(onPlace.mock.calls).toEqual([[2, '7blue']])
+    // The selection is spent, so a second tap cannot send the play again.
+    expect(targets()).toHaveLength(0)
+  })
+
+  it('switches cards, and puts one back when tapped again', () => {
+    renderHand()
+    fireEvent.click(cards()[0])
+    fireEvent.click(cards()[1])
+    expect(cards().map((card) => card.getAttribute('aria-pressed'))).toEqual(['false', 'true'])
+    fireEvent.click(cards()[1])
+    expect(targets()).toHaveLength(0)
+  })
+
+  it('skips stones whose side of mine is full, whichever seat I hold', () => {
+    const stones = createStones()
+    stones[0].top.cards = [1, 2, 3].map((n) => ({ id: `${n}zinc`, cardValue: n, color: 'zinc' as const }))
+    renderHand({ stones, mySeat: 'top', turn: 'top' })
+    fireEvent.click(cards()[0])
+    expect(targets()).toHaveLength(6)
+  })
+
+  it('drops the selection when the turn is lost', () => {
+    const { update } = renderHand()
+    fireEvent.click(cards()[0])
+    update({ turn: 'top' })
+    expect(targets()).toHaveLength(0)
+  })
+})
+
+describe('GameBoard stone results', () => {
+  const card = (cardValue: number, color: 'red' | 'blue' | 'green') => ({
+    id: `${cardValue}${color}`,
+    cardValue,
+    color,
+  })
+  const three = { cards: [card(6, 'red'), card(6, 'blue'), card(6, 'green')], points: 418 }
+  const sum = { cards: [card(1, 'red'), card(5, 'blue'), card(9, 'red')], points: 15 }
+
+  function renderStone(overrides: Partial<PlayerView['stones'][number]>) {
+    const stones = createStones()
+    stones[0] = { ...stones[0], ...overrides }
+    renderBoard(makeView({ stones }))
+  }
+
+  it('names the combination as soon as one side is complete', () => {
+    renderStone({ bottom: three })
+    expect(screen.getByTitle('Trinca').textContent).toBe('Trinca')
+  })
+
+  it('adds the card values only when both sides have the same combination', () => {
+    const lower = { cards: [card(2, 'red'), card(2, 'blue'), card(2, 'green')], points: 406 }
+    renderStone({ top: lower, bottom: three, winner: 'bottom' })
+    expect(screen.getByTitle('Trinca soma 6')).not.toBeNull()
+    expect(screen.getByTitle('Trinca soma 18')).not.toBeNull()
+  })
+
+  it('announces who owns a claimed stone', () => {
+    renderStone({ top: sum, bottom: three, winner: 'bottom' })
+    expect(screen.getByText('Pedra 1: VOCÊ')).not.toBeNull()
+    expect(screen.getByText('Pedra 2')).not.toBeNull()
+  })
+
+  it('explains a tie on the winning side only', () => {
+    renderStone({ top: { ...three }, bottom: three, winner: 'top', firstToComplete: 'top' })
+    expect(screen.getAllByTitle(/completou primeiro/)).toHaveLength(1)
+  })
+})
+
+describe('GameBoard score', () => {
+  const claimed = (winners: Record<number, Player>) =>
+    createStones().map((stone, index) => ({ ...stone, winner: winners[index] ?? null }))
+
+  it('reads the stones from my perspective, whichever seat I hold', () => {
+    renderBoard(makeView({ mySeat: 'top', stones: claimed({ 0: 'top', 1: 'bottom', 3: 'top' }) }))
+    expect(screen.getByText('Pedras: 2 para você, 1 para o oponente.')).not.toBeNull()
+    expect(screen.queryByText(/falta 1/i)).toBeNull()
+  })
+
+  it('warns next to the hand of whoever is one stone away', () => {
+    renderBoard(makeView({ stones: claimed({ 2: 'top', 3: 'top' }) }))
+    expect(screen.getByText('Falta 1 pedra para o oponente')).not.toBeNull()
+    expect(screen.queryByText('Falta 1 pedra para você')).toBeNull()
+  })
+
+  it('warns on both hands when both are one stone away', () => {
+    renderBoard(makeView({ stones: claimed({ 0: 'top', 1: 'top', 3: 'bottom', 4: 'bottom' }) }))
+    expect(screen.getByText('Falta 1 pedra para o oponente')).not.toBeNull()
+    expect(screen.getByText('Falta 1 pedra para você')).not.toBeNull()
   })
 })
 

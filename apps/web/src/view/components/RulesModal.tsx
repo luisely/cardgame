@@ -1,23 +1,16 @@
 import type { Card } from '@shared/card'
-import { COMBO_EXAMPLES, type ComboKey } from '@shared/comboExamples'
+import { COMBO_EXAMPLES } from '@shared/comboExamples'
 import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
 import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
 import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
 import { memo } from 'react'
 import { CardFace } from './CardFace'
+import { COMBO_LABELS } from './comboLabels'
 import { Modal } from './Modal'
 
 type RulesModalProps = {
   open: boolean
   onClose: () => void
-}
-
-const COMBO_LABELS: Record<ComboKey, string> = {
-  runSameColor: 'Sequência da mesma cor',
-  three: 'Trinca',
-  run: 'Sequência',
-  sameColor: 'Mesma cor',
-  sum: 'Soma',
 }
 
 /** Every figure comes from the shared rules, so the panel cannot drift from the game. */
@@ -35,7 +28,7 @@ function ComboExample({ cards }: { cards: Card[] }) {
     <div aria-hidden className="flex gap-1 shrink-0">
       {cards.map((card) => (
         <div key={card.id} className="w-9 h-12 md:w-10 md:h-14 rounded">
-          <CardFace card={card} valueClassName="text-base md:text-lg" />
+          <CardFace card={card} />
         </div>
       ))}
     </div>
@@ -64,7 +57,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
     <Modal open={open} title="Como jogar" onClose={onClose} className="xl:max-w-5xl">
       {/* One column by default; rules on the left and combinations on the right once there is
           room. Two columns start at xl so the wider panel still clears the viewport edges.
-          The first two sections are grouped so the stacked order is kept. */}
+          The rules are grouped so the stacked order is kept. */}
       <div className="mt-5 text-base tracking-normal flex flex-col gap-6 xl:grid xl:grid-cols-2 xl:gap-8 xl:items-start">
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-3">
@@ -80,13 +73,22 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
           </section>
 
           <section className="flex flex-col gap-2">
+            <SectionTitle>Na sua vez</SectionTitle>
+            <p className="text-white/80">
+              Escolha uma <b className="text-white">carta da mão</b> e depois a <b className="text-white">pedra</b> onde
+              quer jogá-la. Tocar na carta de novo cancela a escolha.
+            </p>
+          </section>
+
+          <section className="flex flex-col gap-2">
             <SectionTitle>Como conquistar uma pedra</SectionTitle>
             <p className="text-white/80">
               Cada lado da pedra recebe até <b className="text-white">{CARDS_PER_STONE_SIDE} cartas</b>. Quando os dois
-              lados estão completos, leva a pedra quem fez mais pontos.
+              lados estão completos, leva a pedra quem tem a melhor combinação.
             </p>
             <p className="text-white/80">
-              Empate nos pontos? A pedra vai para <b className="text-white">quem completou primeiro</b>.
+              Mesma combinação? Decide a <b className="text-white">soma das cartas</b>. Se a soma também empatar, a pedra
+              vai para <b className="text-white">quem completou primeiro</b>.
             </p>
           </section>
 
@@ -126,7 +128,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
             ))}
           </ol>
           <p className="text-xs text-zinc-500">
-            O bônus da combinação soma com o valor das cartas. Sem combinação, vale só a soma.
+            Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
           </p>
         </section>
       </div>

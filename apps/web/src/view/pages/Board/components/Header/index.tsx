@@ -1,8 +1,12 @@
 import { FaCircleQuestion } from 'react-icons/fa6'
+import { DeckPile } from '../../../../components/DeckPile'
+import { Scoreboard } from '../../../../components/Scoreboard'
 import { useBoard } from '../BoardContext/useBoard'
 
+const NAMES = { top: 'TOP', bottom: 'BOTTOM' }
+
 export function Header() {
-  const { deck, turnPlayer, winner, openRulesModal, startNewGame } = useBoard()
+  const { deck, stones, turnPlayer, winner, openRulesModal, startNewGame } = useBoard()
 
   return (
     <div className="after:content-[''] after:w-full after:h-1 after:block after:my-1 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
@@ -27,12 +31,13 @@ export function Header() {
           )}
         </div>
 
-        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl flex text-orange-500 justify-center w-2/3 font-medium text-center">
+        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl flex flex-col text-orange-500 justify-center w-2/3 font-medium text-center leading-tight">
           {(winner && <span>{winner.toUpperCase()} WIN!</span>) || <span>{turnPlayer.toUpperCase()} TURN</span>}
+          <Scoreboard stones={stones} up="top" down="bottom" names={NAMES} />
         </div>
 
-        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl font-medium px-2 text-end w-1/3">
-          CARDS {deck.length}
+        <div className="text-sm md:text-lg xl:text-xl 2xl:text-2xl font-medium px-2 flex justify-end w-1/3">
+          <DeckPile count={deck.length} />
         </div>
       </div>
     </div>

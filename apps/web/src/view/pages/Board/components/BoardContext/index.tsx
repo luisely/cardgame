@@ -35,7 +35,7 @@ interface BoardContextProps {
   startNewGame(): void
   getNewCard(player: Player): void
   removeCardFromPlayer: RemoveCardFromPlayerProps
-  isAllowDrop(stoneIndex: number, player: Player): boolean
+  canPlaceOn(stoneIndex: number, player: Player): boolean
   addCardToStone(stoneIndex: number, card: Card, player: Player): void
   handlePlaceCardOnStone(player: Player, stoneIndex: number, card: Card): void
 }
@@ -94,7 +94,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
   // storing it in state and syncing via an effect. Same rule the server enforces.
   const winner = useMemo<Winner>(() => findWinner(stones), [stones])
 
-  const isAllowDrop = useCallback(
+  const canPlaceOn = useCallback(
     (stoneIndex: number, player: Player) => {
       if (winner) return false
       if (turnPlayer !== player) return false
@@ -134,7 +134,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       startNewGame,
       getNewCard,
       removeCardFromPlayer,
-      isAllowDrop,
+      canPlaceOn,
       addCardToStone,
       handlePlaceCardOnStone,
     }),
@@ -150,7 +150,7 @@ export function BoardProvider({ children }: { children: React.ReactNode }) {
       startNewGame,
       getNewCard,
       removeCardFromPlayer,
-      isAllowDrop,
+      canPlaceOn,
       addCardToStone,
       handlePlaceCardOnStone,
     ],

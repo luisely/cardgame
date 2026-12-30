@@ -1,7 +1,8 @@
-import React from 'react'
+import type { Card } from '@shared/card'
+import { findMatchPoints } from '@shared/winCondition'
 import { useBoard } from '../BoardContext/useBoard'
-import { DropCards } from './components/DropCards'
-import { StoneMarker, type ClaimSide } from '../../../../components/StoneMarker'
+import { StoneColumn } from '../../../../components/StoneColumn'
+import type { ClaimSide } from '../../../../components/StoneMarker'
 
 /** Hotseat board: seats are absolute, so 'top' is drawn up and 'bottom' down. */
 const claimSideOf = (winner: string | null): ClaimSide => {
@@ -10,40 +11,35 @@ const claimSideOf = (winner: string | null): ClaimSide => {
   return null
 }
 
-export function CenterBoard() {
-  const { stones, handlePlaceCardOnStone, isAllowDrop } = useBoard()
+type CenterBoardProps = {
+  selectedCard: Card | null
+  /** Consumes the selection, returning the card to play. */
+  takeSelected: () => Card | null
+}
+
+export function CenterBoard({ selectedCard, takeSelected }: CenterBoardProps) {
+  const { stones, turnPlayer, handlePlaceCardOnStone, canPlaceOn } = useBoard()
+  const topMatchPoints = findMatchPoints(stones, 'top')
+  const bottomMatchPoints = findMatchPoints(stones, 'bottom')
 
   return (
     <div className="flex flex-col justify-center h-full px-1">
-      <div
-        // Tall rows on phones because each side stacks its 3 cards; short rows from md up
-        // where they sit side by side, growing again as the board widens.
-        className="grid grid-rows-[176px_32px_176px] md:grid-rows-[74px_32px_74px] xl:grid-rows-[84px_32px_84px] 2xl:grid-rows-[96px_32px_96px] min-[1800px]:grid-rows-[104px_32px_104px] grid-flow-col gap-x-1"
-        style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}
-      >
+      <div className="grid gap-x-1" style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}>
         {stones.map((stone, index) => (
-          <React.Fragment key={stone.id}>
-            <DropCards
-              onDrop={({ card, player }) => handlePlaceCardOnStone(player, index, card)}
-              isAllowDrop={({ player }) => isAllowDrop(index, player)}
-              player="top"
-              cards={stone.top.cards}
-              hasLostStone={stone.winner === 'bottom'}
-            />
-
-            <StoneMarker
-              claimedBy={claimSideOf(stone.winner)}
-              label={stone.winner ? stone.winner.toUpperCase() : 'PEDRA ' + stone.id}
-            />
-
-            <DropCards
-              player="bottom"
-              onDrop={({ card, player }) => handlePlaceCardOnStone(player, index, card)}
-              isAllowDrop={({ player }) => isAllowDrop(index, player)}
-              cards={stone.bottom.cards}
-              hasLostStone={stone.winner === 'top'}
-            />
-          </React.Fragment>
+          <StoneColumn
+            key={stone.id}
+            stoneId={stone.id}
+            up={stone.top}
+            down={stone.bottom}
+            claimedBy={claimSideOf(stone.winner)}
+            ownerLabel={stone.winner?.toUpperCase() ?? ''}
+            target={selectedCard && canPlaceOn(index, turnPlayer) ? claimSideOf(turnPlayer) : null}
+            isDecisiveFor={{ up: topMatchPoints.includes(index), down: bottomMatchPoints.includes(index) }}
+            onPlay={() => {
+              const card = takeSelected()
+              if (card) handlePlaceCardOnStone(turnPlayer, index, card)
+            }}
+          />
         ))}
       </div>
     </div>

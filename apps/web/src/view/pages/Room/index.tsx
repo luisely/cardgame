@@ -1,9 +1,8 @@
-import { DndProvider } from 'react-dnd'
-import { HTML5Backend } from 'react-dnd-html5-backend'
 import type { ReactNode } from 'react'
 import type { GameErrorCode } from '@shared/protocol'
 import { ServerGameProvider, useGame } from '../../../mp/ServerGameContext'
 import { createRoomId, goToRoom, goHome } from '../../../mp/room'
+import { BoardMotion } from '../../motion/BoardMotion'
 import { GameBoard } from './GameBoard'
 import { WaitingScreen } from './WaitingScreen'
 
@@ -89,9 +88,9 @@ function RoomScreen({ roomId }: { roomId: string }) {
 export function Room({ roomId }: { roomId: string }) {
   return (
     <ServerGameProvider room={roomId}>
-      <DndProvider backend={HTML5Backend}>
+      <BoardMotion>
         <RoomScreen roomId={roomId} />
-      </DndProvider>
+      </BoardMotion>
     </ServerGameProvider>
   )
 }

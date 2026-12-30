@@ -2,9 +2,8 @@ import { ConfettiComp } from '../../components/ConfettiComp'
 import { BoardProvider } from './components/BoardContext'
 import { useBoard } from './components/BoardContext/useBoard'
 import { RulesModal } from '../../components/RulesModal'
+import { BoardMotion } from '../../motion/BoardMotion'
 import { Layout } from './layout'
-import { DndProvider } from 'react-dnd'
-import { HTML5Backend } from 'react-dnd-html5-backend'
 
 /** Connects the local board context to the presentational overlays. */
 function BoardOverlays() {
@@ -20,11 +19,11 @@ function BoardOverlays() {
 
 export function Board() {
   return (
-    <DndProvider backend={HTML5Backend}>
-      <BoardProvider>
+    <BoardProvider>
+      <BoardMotion>
         <Layout />
-        <BoardOverlays />
-      </BoardProvider>
-    </DndProvider>
+      </BoardMotion>
+      <BoardOverlays />
+    </BoardProvider>
   )
 }

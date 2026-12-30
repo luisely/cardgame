@@ -26,15 +26,16 @@ Monorepo com pnpm workspaces e Turborepo.
 
 - `packages/shared`: regras puras, sem I/O, usadas pelos dois lados. **Fonte única das regras.**
   - `deck.ts` (baralho, `HAND_SIZE`, `shuffle`), `createStones.ts` (`STONE_COUNT`, `CARDS_PER_STONE_SIDE`)
-  - `checkScore.ts` (bônus), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`)
+  - `checkScore.ts` (bônus e nome da combinação), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`, `findMatchPoints`)
   - `protocol.ts` (mensagens, `PlayerView`, `parseClientMessage`), `comboExamples.ts` (exemplos do modal de regras)
 - `apps/worker`: servidor no Cloudflare Workers, com Durable Objects via `partyserver`.
   - `gameEngine.ts`: estado e validação de uma partida, puro e testável
   - `index.ts`: `GameRoom`, a ponte entre WebSocket, engine e storage. 1 sala = 1 Durable Object
-- `apps/web`: React + Vite + Tailwind 4 + react-dnd.
+- `apps/web`: React + Vite + Tailwind 4 + Motion.
   - `src/mp/`: cliente online (socket, identidade, links de sala)
   - `src/view/pages/`: `Home`, `Room` (online), `Board` (local)
   - `src/view/components/`: peças visuais compartilhadas
+  - `src/view/motion/`: animações do tabuleiro (Motion) e o ponto de onde a carta foi jogada
 
 Import das regras: `@shared/<arquivo>`. O alias está nos `tsconfig.json`, em `apps/web/vite.config.ts` e em `apps/worker/vitest.config.ts`.
 
@@ -65,6 +66,10 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - `maxEnqueuedMessages: 0` é proposital: uma jogada na fila sairia antes do `join` e seria recusada. Offline, o tabuleiro fica bloqueado.
 - Erros trafegam como `GameErrorCode`; o texto fica em `ERROR_LABELS`, em `Room/index.tsx`.
 - `room-full` é permanente na tela; os outros erros somem após 4s.
+- Animações usam `m.*` de `motion/react-m`, dentro de `BoardMotion`; `motion.*` lança erro (`strict`). A carta jogada voa da mão até a pedra (`cardOrigin.ts`); a do oponente sai da mão virada no topo, e a comprada sai do baralho (`anchors.ts`).
+- Jogar são dois toques: carta (`useCardSelection`) e depois pedra (`StoneColumn`), iguais nos dois modos. Não há arraste, de propósito: funciona mal no celular.
+- `side` (`up`/`down`) é onde algo é desenhado; `player` (`top`/`bottom`) é o assento. As peças visuais só conhecem `side`.
+- Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` desliza para o vencedor. Os atrasos são coordenados; mudou um, reveja os outros.
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.
 
 ## Modo local
@@ -92,10 +97,10 @@ pnpm --filter @cardgame/worker test         # um pacote só
 
 | Tarefa | Arquivos |
 |---|---|
-| Bônus ou combinação | `checkScore.ts`, `comboExamples.ts`, `COMBO_LABELS` em `RulesModal.tsx` |
+| Bônus ou combinação | `checkScore.ts`, `comboExamples.ts`, `comboLabels.ts` em `apps/web` |
 | Condição de vitória | `winCondition.ts` |
 | Tamanho da mão, pedras, cartas por lado | constantes em `deck.ts` e `createStones.ts` |
-| Nova cor de carta | `card.ts`, `deck.ts`, `colorVariants` em `CardFace.tsx` |
+| Nova cor de carta | `card.ts`, `deck.ts`, `colorVariants` e `COLOR_NAMES` em `CardFace.tsx`, símbolo em `CardSymbol.tsx` |
 | Nova mensagem do cliente | `protocol.ts` (tipo e parser), `gameEngine.ts`, `index.ts` do worker, `useServerGame.ts` |
 | Novo erro | `GameErrorCode`, `ERROR_LABELS` |
 
@@ -112,6 +117,5 @@ O modal de regras e a Home leem as constantes de `shared`; não escreva esses n�
 
 - A cor `yellow` aparece **violeta** na tela (`CardFace.tsx`).
 - `pnpm lint` não verifica nada: o ESLint não está instalado.
-- Só há arraste HTML5 (`HTML5Backend`); não existe suporte próprio a toque.
 - Tailwind 4 ainda usa `tailwind.config.js`, carregado por `@config` em `index.css`.
-- `react-confetti` e as páginas `Room` e `Board` são carregados sob demanda; mantenha-os fora do bundle da Home.
+- `react-confetti`, `motion` e as páginas `Room` e `Board` são carregados sob demanda; mantenha-os fora do bundle da Home.

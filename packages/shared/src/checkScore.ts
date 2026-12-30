@@ -7,6 +7,8 @@ export const COMBO_POINTS = {
   colors: 200,
 } as const
 
+export type ComboKey = 'runSameColor' | 'three' | 'run' | 'sameColor' | 'sum'
+
 // 1. Run + Colors: 500P
 // 2. Three:        400P
 // 3. Run:          300P
@@ -30,11 +32,21 @@ function threeOfKind(array: Card[]) {
   return array.every((card) => card.cardValue === array[0].cardValue) === true ? COMBO_POINTS.three : 0
 }
 
+const byValue = (cards: Card[]) => cards.slice().sort((a, b) => a.cardValue - b.cardValue)
+
 export const checkScore = (cardsOnBoard: Card[]): number => {
   let totalPoints = 0
-  const cardsOrdered = cardsOnBoard.slice().sort((a, b) => a.cardValue - b.cardValue)
+  const cardsOrdered = byValue(cardsOnBoard)
 
   totalPoints += isSequence(cardsOrdered) + hasSameColors(cardsOrdered) + threeOfKind(cardsOrdered)
 
   return totalPoints
+}
+
+/** Names the combination {@link checkScore} rewards, so the board can explain a result. */
+export function findCombo(cards: Card[]): ComboKey {
+  const ordered = byValue(cards)
+  if (threeOfKind(ordered)) return 'three'
+  if (isSequence(ordered)) return hasSameColors(ordered) ? 'runSameColor' : 'run'
+  return hasSameColors(ordered) ? 'sameColor' : 'sum'
 }

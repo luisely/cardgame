@@ -31,6 +31,10 @@ export default {
         from: { opacity: 0 },
         to: { opacity: 1 },
       },
+      matchPoint: {
+        '0%, 100%': { opacity: 0.35, transform: 'scale(0.94)' },
+        '50%': { opacity: 0.9, transform: 'scale(1.04)' },
+      },
       contentShow: {
         from: { opacity: 0, transform: 'translateY(2%) scale(0.96)' },
         to: { opacity: 1, transform: 'translateY(0) scale(1)' },
@@ -41,6 +45,7 @@ export default {
       slideLeftAndFade: 'slideLeftAndFade 400ms cubic-bezier(0.16, 1, 0.3, 1)',
       slideUpAndFade: 'slideUpAndFade 400ms cubic-bezier(0.16, 1, 0.3, 1)',
       slideRightAndFade: 'slideRightAndFade 400ms cubic-bezier(0.16, 1, 0.3, 1)',
+      matchPoint: 'matchPoint 1.8s ease-in-out infinite',
       overlayShow: 'overlayShow 150ms cubic-bezier(0.16, 1, 0.3, 1)',
       contentShow: 'contentShow 150ms cubic-bezier(0.16, 1, 0.3, 1)',
     },
