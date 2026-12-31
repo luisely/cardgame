@@ -57,6 +57,9 @@ export class GameRoom extends Server<Env> {
       case 'drawCard':
         this.handleAction(connection, (playerId) => this.engine.drawCard(playerId, msg.deck))
         break
+      case 'undoPlay':
+        this.handleAction(connection, (playerId) => this.engine.undoPlay(playerId))
+        break
       case 'returnCards':
         this.handleAction(connection, (playerId) => this.engine.returnCards(playerId, msg.cardIds))
         break

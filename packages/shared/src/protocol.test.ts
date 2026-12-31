@@ -16,6 +16,7 @@ describe('parseClientMessage', () => {
     { type: 'playSpecial', cardId: 'hermes', move: {} },
     { type: 'playSpecial', cardId: 'odin', move: { stoneIndex: 0, cardId: '1red', toStoneIndex: 2 } },
     { type: 'drawCard', deck: 'special' },
+    { type: 'undoPlay' },
     { type: 'returnCards', cardIds: ['1red', 'odin'] },
     { type: 'pass' },
     { type: 'rematch' },

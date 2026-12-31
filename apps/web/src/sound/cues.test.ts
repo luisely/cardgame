@@ -54,6 +54,14 @@ describe('cuesBetween', () => {
     expect(names(placed, engine.viewFor('bottom'))).toEqual(['draw', 'turn'])
   })
 
+  it('takes a card back without dealing again, even the first of the match', () => {
+    const engine = newMatch('special')
+    engine.placeCard('top', 0, engine.viewFor('top').myHand[0].id)
+    const placed = engine.viewFor('bottom')
+    engine.undoPlay('top')
+    expect(names(placed, engine.viewFor('bottom'))).toEqual(['draw'])
+  })
+
   it('moves a stone when it gets an owner, after the cards that decided it', () => {
     const before = newMatch().viewFor('top')
     const claim = (totalCardsStone: number): PlayerView => {

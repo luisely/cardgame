@@ -6,7 +6,7 @@ Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por
 
 - **Baralho:** 54 cartas únicas, 6 cores × valores de 1 a 9. O id é `valor+cor` (`"7red"`).
 - **Início:** 6 cartas para cada jogador; `top` sempre começa, inclusive na revanche.
-- **Turno:** jogar 1 carta da mão no seu lado de uma das pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como desfazer.
+- **Turno:** jogar 1 carta da mão no seu lado de uma das pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como desfazer (no modo especial, há).
 - **Reivindicar:** antes de jogar a carta, quem completou um lado pode ficar com a pedra se nenhuma carta fora da mesa faz o oponente incompleto vencer (`canClaimStone`). A própria mão conta como "fora da mesa", para não revelá-la. Não gasta a vez, e a pedra fica fechada para os dois.
 - **Passar:** é automático, só para quem não tem onde jogar nem o que reivindicar (`turn.ts`).
 - **Pedra:** até 3 cartas por lado. Resolve sozinha quando os dois lados estão completos: vence quem tem mais pontos. **Empate: vence quem completou seu lado primeiro** (`firstToComplete`).
@@ -28,7 +28,8 @@ Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
 Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mode=special`); o convite não o leva, e a revanche o mantém.
 
 - **Mão de 7** e um segundo baralho de 10 cartas (`SPECIAL_DECK`).
-- **Turno em etapas** (`TurnStep`): `play` → `draw` (escolher o baralho; automática se só um tiver cartas) → vez do outro. Hermes usa `hermesDraw` e `hermesReturn` no lugar de `draw`.
+- **Turno em etapas** (`TurnStep`): `play` → `draw` (escolher o baralho; pulada só se os dois estiverem vazios) → vez do outro. Hermes usa `hermesDraw` e `hermesReturn` no lugar de `draw`.
+- **Voltar a jogada** (`undoPlay`): na etapa `draw`, antes de comprar, a carta volta para a mão e tudo fica como antes dela. Reivindicação não volta, nem Hermes, que já compra. No clássico não há, porque a compra é automática.
 - **Limite:** ninguém fica mais de uma especial à frente do oponente.
 - **Pedra cheia não se resolve sozinha:** quem está na frente reivindica na própria vez (no empate, quem completou primeiro).
 - **Prova da reivindicação:** só contam as cartas normais não vistas. Especial que ninguém jogou não impede; carta no descarte conta como vista.
@@ -75,14 +76,14 @@ Não há biblioteca de rotas. `App.tsx` decide pela URL: `?room=<id>` abre a sal
 
 1. O cliente abre um WebSocket em `/parties/game-room/<sala>` e envia `join` com seu `playerId` (UUID no `localStorage`).
 2. O primeiro a entrar recebe `top`, o segundo `bottom`; com os dois, as cartas são distribuídas. O mesmo `playerId` recupera o assento. Um terceiro recebe `room-full`.
-3. O cliente envia `placeCard`, `claimStone` ou `rematch`; no modo especial, também `playSpecial`, `drawCard`, `returnCards` e `pass`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
+3. O cliente envia `placeCard`, `claimStone` ou `rematch`; no modo especial, também `playSpecial`, `drawCard`, `undoPlay`, `returnCards` e `pass`. O servidor valida, salva e manda a **cada jogador** a sua própria `PlayerView`.
 4. O cliente só desenha a última `PlayerView`; não há atualização otimista.
 
 Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 
 ### Invariantes do servidor: não quebrar
 
-- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem dos baralhos, só contagens (no modo especial, também quantas cartas da mão são especiais). `special` é copiado campo a campo: não espalhe o estado interno.
+- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem dos baralhos, só contagens (no modo especial, também quantas cartas da mão são especiais). `special` é copiado campo a campo (`undo`, por exemplo, guarda a mão de quem jogou): não espalhe o estado interno.
 - **`playerId` é a credencial do assento.** Não o coloque na `PlayerView`, na URL do socket nem em logs.
 - **O servidor não confia no cliente.** Mensagem nova passa por `parseClientMessage`, e a regra é checada no engine.
 - **Toda mudança de estado precisa de `persist()` antes do broadcast.** O objeto hiberna (`hibernate: true`) e perde a memória; `onStart` o reconstrói do snapshot. Campo novo no engine deve entrar em `snapshot()` e `restore()`, tolerando snapshots antigos sem ele.

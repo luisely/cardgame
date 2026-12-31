@@ -20,6 +20,7 @@ export type GameActions = {
   claimStone: (stoneIndex: number) => void
   playSpecial: (cardId: string, move: SpecialMove) => void
   drawCard: (deck: DeckKind) => void
+  undoPlay: () => void
   returnCards: (cardIds: string[]) => void
   pass: () => void
 }
@@ -198,6 +199,8 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     threatened,
     claim: actions.claimStone,
     draw: isActive && (step === 'draw' || step === 'hermesDraw') ? (deck: DeckKind) => once(() => actions.drawCard(deck)) : null,
+    /** Takes the card just played back to the hand, while none was drawn. */
+    undo: isActive && special?.canUndo ? () => once(actions.undoPlay) : null,
     returnsNeeded,
     confirmReturn:
       returnsNeeded && returning.length === returnsNeeded ? () => once(() => actions.returnCards(returning)) : null,

@@ -643,6 +643,79 @@ body {
   75% { --foil-x: 10%; --foil-y: 65%; --tilt-x: -3deg; --tilt-y: -9deg; }
 }
 
+/* A key of the table: a lit face standing on a lip, which sinks when pressed. */
+.key {
+  --key-top: #52525b;
+  --key-bottom: #27272a;
+  --key-edge: #71717a;
+  --key-lip: #111113;
+  --key-ink: #d4d4d8;
+  --key-glow: rgb(212 212 216 / 0.25);
+  position: relative;
+  border: 1px solid var(--key-edge);
+  border-radius: 0.75rem;
+  background: linear-gradient(to bottom, var(--key-top), var(--key-bottom));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 3px 0 var(--key-lip),
+    0 6px 10px rgb(0 0 0 / 0.45);
+  /* Room for the lip, so that the key and it are centred together. */
+  margin-bottom: 3px;
+  touch-action: manipulation;
+  transition:
+    translate 120ms,
+    box-shadow 120ms,
+    filter 120ms;
+}
+
+.key[data-deck='normal'] {
+  --key-top: #047857;
+  --key-bottom: #053b2f;
+  --key-edge: #10b981;
+  --key-lip: #02201a;
+  --key-ink: #a7f3d0;
+  --key-glow: rgb(16 185 129 / 0.45);
+}
+
+.key[data-deck='special'] {
+  --key-top: #86198f;
+  --key-bottom: #3b0a45;
+  --key-edge: #d9a520;
+  --key-lip: #1d0424;
+  --key-ink: #fde68a;
+  --key-glow: rgb(234 179 8 / 0.4);
+}
+
+.key:disabled {
+  cursor: not-allowed;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.key:focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+/* A tap would leave a phone with the key lit. */
+@media (hover: hover) {
+  .key:enabled:hover {
+    filter: brightness(1.12);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 3px 0 var(--key-lip),
+      0 4px 18px var(--key-glow);
+  }
+}
+
+.key:enabled:active {
+  translate: 0 2px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 1px 0 var(--key-lip),
+    0 2px 4px rgb(0 0 0 / 0.45);
+}
+
 .btn-buy {
   @apply
   italic flex items-center gap-2

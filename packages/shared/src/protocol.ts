@@ -12,7 +12,7 @@ export type DeckKind = 'normal' | 'special'
 
 /**
  * Where a turn of the special mode stands. Claims and plays happen in `play`; `draw` waits
- * for the choice of a deck; Hermes has its own draws, then the cards it gives back.
+ * for the choice of a deck, or for the play to be taken back; Hermes has its own draws, then the cards it gives back.
  */
 export type TurnStep = 'play' | 'draw' | 'hermesDraw' | 'hermesReturn'
 
@@ -31,6 +31,8 @@ export type SpecialView = {
   passedBy: Seat | null
   /** Latest special card, until the other player acts. */
   lastSpecial: { seat: Seat; kind: SpecialKind } | null
+  /** Whether the card just played can still go back to the hand. */
+  canUndo: boolean
 }
 
 /**
@@ -59,6 +61,7 @@ export type ClientMessage =
   | { type: 'claimStone'; stoneIndex: number }
   | { type: 'playSpecial'; cardId: string; move: SpecialMove }
   | { type: 'drawCard'; deck: DeckKind }
+  | { type: 'undoPlay' }
   | { type: 'returnCards'; cardIds: string[] }
   | { type: 'pass' }
   | { type: 'rematch' }
@@ -141,6 +144,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'returnCards':
       if (!Array.isArray(cardIds) || cardIds.length > MAX_RETURNED_CARDS || !cardIds.every(isString)) return null
       return { type, cardIds }
+    case 'undoPlay':
     case 'pass':
     case 'rematch':
       return { type }

@@ -49,6 +49,7 @@ export function BoardProvider({ children, ...settings }: MatchSettings & { child
       claimStone: (stoneIndex) => act(() => engine.claimStone(engine.turn, stoneIndex)),
       playSpecial: (cardId, move) => act(() => engine.playSpecial(engine.turn, cardId, move)),
       drawCard: (deck) => act(() => engine.drawCard(engine.turn, deck)),
+      undoPlay: () => act(() => engine.undoPlay(engine.turn)),
       returnCards: (cardIds) => act(() => engine.returnCards(engine.turn, cardIds)),
       pass: () => act(() => engine.pass(engine.turn)),
     }
