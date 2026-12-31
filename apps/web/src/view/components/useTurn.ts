@@ -71,11 +71,6 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
   const { selectedCard, toggleCard, takeSelected, clearSelection } = useCardSelection(selectable)
   const selectedSpecial = selectedCard && isSpecial(selectedCard) ? selectedCard : null
 
-  // The card on the table a god was pointed at. Bound to that god, so it can never outlive
-  // the selection.
-  const [aim, setAim] = useState<{ by: string; cardId: string } | null>(null)
-  const aimedId = selectedCard && aim?.by === selectedCard.id ? aim.cardId : null
-
   const context: SpecialContext | null = special && {
     stones,
     player: seat,
@@ -84,6 +79,12 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     drawable: view.deckCount + special.deckCount,
   }
   const moves = isPlayStep && selectedSpecial && context ? listSpecialMoves(selectedSpecial.special, context) : []
+
+  // The card on the table a god was pointed at. Bound to that god and to what it can do now:
+  // the turn may have passed since, or the card left the table.
+  const [aim, setAim] = useState<{ by: string; cardId: string } | null>(null)
+  const isAimValid = aim?.by === selectedCard?.id && moves.some((move) => move.cardId === aim?.cardId)
+  const aimedId = aim && isAimValid ? aim.cardId : null
   const isAiming = !aimedId && moves.some((move) => move.cardId)
   const pickable: ReadonlySet<string> = isAiming ? new Set(moves.map((move) => move.cardId!)) : NO_IDS
   // Moves that only miss the stone, once the card on the table is known.
@@ -121,6 +122,12 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     const options = moves.filter((move) => move.cardId === cardId)
     if (selectedSpecial.special === 'ares' && options.length === 1) playSpecial(options[0])
     else setAim({ by: selectedSpecial.id, cardId })
+  }
+
+  /** Every pick starts over, or a god put back would come out still pointed at its last card. */
+  const tapCard = (card: AnyCard, element: HTMLElement) => {
+    setAim(null)
+    toggleCard(card, element)
   }
 
   const returnsNeeded = isActive && step === 'hermesReturn' ? (special?.pending.returns ?? 0) : 0
@@ -172,7 +179,7 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     /** Cards of the hand that react to a tap now. */
     selectableHand: returnsNeeded ? myHand : selectable,
     selectedIds: returnsNeeded ? returning : selectedCard ? [selectedCard.id] : [],
-    tapCard: returnsNeeded ? toggleReturn : toggleCard,
+    tapCard: returnsNeeded ? toggleReturn : tapCard,
     selectedCard,
     selectedSpecial,
     blocked: isPlayStep && selectedSpecial && context && moves.length === 0 ? blockedReason(selectedSpecial, context) : null,

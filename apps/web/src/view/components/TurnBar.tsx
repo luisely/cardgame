@@ -60,6 +60,7 @@ export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
   if (!special) return null
 
   const { selectedSpecial, draw } = turn
+  const isJustReading = !turn.isMyTurn && !view.winner
 
   const content = () => {
     if (turn.returnsNeeded > 0) {
@@ -107,7 +108,14 @@ export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
           key={selectedSpecial.id}
           kind={kind}
           title={SPECIAL_NAMES[kind]}
-          tag={turn.blocked ? undefined : SPECIAL_THEMES[kind].category}
+          tag={turn.blocked || isJustReading ? undefined : SPECIAL_THEMES[kind].category}
+          aside={
+            isJustReading && (
+              <span className="shrink-0 rounded-full bg-white/10 px-1.5 md:px-2 py-0.5 md:py-1 text-[10px] md:text-xs leading-none font-medium text-zinc-300">
+                Só na sua vez
+              </span>
+            )
+          }
           step={turn.prompt}
           blocked={turn.blocked}
           actions={

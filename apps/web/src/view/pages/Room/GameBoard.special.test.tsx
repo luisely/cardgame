@@ -98,6 +98,17 @@ describe('special cards on the board', () => {
     expect(playSpecial.mock.calls).toEqual([['odin', { stoneIndex: 0, cardId: '8red' }]])
   })
 
+  it('starts Odin over after another card was picked', () => {
+    setUp([red(1), special('odin')])
+    tapHand(1)
+    tap(/escolher 9 vermelho/i)
+    tapHand(0)
+    tapHand(1)
+    expect(button(/voltar/i)).toBeNull()
+    expect(targets()).toHaveLength(0)
+    expect(button(/escolher 9 vermelho/i)).not.toBeNull()
+  })
+
   it('plays Ares with a tap on the card, and forgets it when cancelled', () => {
     const { playSpecial } = setUp([red(1), special('ares')])
     tapHand(1)
@@ -141,6 +152,16 @@ describe('reading special cards', () => {
     tap(/cancelar/i)
     expect(effect()).toBeNull()
     expect(playSpecial).not.toHaveBeenCalled()
+  })
+
+  it('says that a card opened early has to wait for the turn', () => {
+    setUp([red(1), special('odin')], {}, { turn: 'top' })
+    tapHand(1)
+    expect(screen.queryByText('Só na sua vez')).not.toBeNull()
+    cleanup()
+    setUp([red(1), special('odin')])
+    tapHand(1)
+    expect(screen.queryByText('Só na sua vez')).toBeNull()
   })
 
   it('gives the decks back once closed', () => {

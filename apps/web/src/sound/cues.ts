@@ -1,7 +1,9 @@
 import type { PlayerView } from '@shared/protocol'
+import { isDiamondKind, isSpellKind, type SpecialKind } from '@shared/specialCards'
+import { RESULT_DELAY_MS } from '../view/components/MatchResult'
 import { settleDelay } from '../view/motion/settleDelay'
 
-export type Sound = 'deal' | 'place' | 'draw' | 'stone' | 'turn'
+export type Sound = 'deal' | 'place' | 'draw' | 'stone' | 'turn' | 'diamond' | 'spell' | 'god' | 'prize' | 'win' | 'lose'
 
 /** A sound to play, `delay` seconds from now. */
 export type Cue = { sound: Sound; delay: number }
@@ -13,6 +15,10 @@ const OPPONENT_LANDING = 0.28
 /** Once the cards have settled, so the call is not lost among them. */
 const TURN_DELAY = 0.55
 const TURN_DELAY_AFTER_DEAL = 0.9
+/** Right after the stone hits the cards of its owner. */
+const PRIZE_DELAY = 0.45
+/** With the letters of the result, which drop in a moment after it shows. */
+const RESULT_DELAY = RESULT_DELAY_MS / 1000 + 0.3
 
 const cardsOnTable = (view: PlayerView) => view.stones.reduce((total, stone) => total + stone.totalCardsStone, 0)
 
@@ -28,6 +34,13 @@ function placements(view: PlayerView): Set<string> {
   })
   for (const card of view.special?.discard ?? []) found.add(`discard ${card.id}`)
   return found
+}
+
+/** The special card played between two views, if any. */
+function playedSpecial(before: PlayerView, after: PlayerView): SpecialKind | null {
+  const count = (view: PlayerView) =>
+    view.special ? view.special.specialsPlayed.top + view.special.specialsPlayed.bottom : 0
+  return count(after) > count(before) ? (after.special?.lastSpecial?.kind ?? null) : null
 }
 
 const isFresh = (view: PlayerView) =>
@@ -51,14 +64,33 @@ export function cuesBetween(before: PlayerView | null, after: PlayerView, isHots
   const cues: Cue[] = []
   if (cardsInDecks(after) !== cardsInDecks(before)) cues.push({ sound: 'draw', delay: 0 })
 
+  const landing = isHotseat || before.turn === before.mySeat ? LANDING : OPPONENT_LANDING
+  const special = playedSpecial(before, after)
+  const isSpell = !!special && isSpellKind(special)
+
   const already = placements(before)
-  if ([...placements(after)].some((placement) => !already.has(placement))) {
-    const isMine = isHotseat || before.turn === before.mySeat
-    cues.push({ sound: 'place', delay: isMine ? LANDING : OPPONENT_LANDING })
+  // A spell turns into a mark on the stone: no card lands anywhere.
+  if (!isSpell && [...placements(after)].some((placement) => !already.has(placement))) {
+    cues.push({ sound: 'place', delay: landing })
+  }
+  if (special) {
+    // A diamond rings as it touches the stone; the others act from the moment they are played.
+    if (isDiamondKind(special)) cues.push({ sound: 'diamond', delay: landing })
+    else cues.push({ sound: isSpell ? 'spell' : 'god', delay: 0 })
   }
 
   const claimed = after.stones.find((stone, index) => stone.winner && !before.stones[index].winner)
-  if (claimed) cues.push({ sound: 'stone', delay: settleDelay(claimed.totalCardsStone, after.mode) })
+  if (claimed) {
+    const delay = settleDelay(claimed.totalCardsStone, after.mode)
+    cues.push({ sound: 'stone', delay })
+    // Only for whoever got it. The stone that ends the match leaves the celebration to the result.
+    const isMine = isHotseat || claimed.winner === after.mySeat
+    if (isMine && !after.winner) cues.push({ sound: 'prize', delay: delay + PRIZE_DELAY })
+  }
+
+  if (after.winner && !before.winner) {
+    cues.push({ sound: isHotseat || after.winner === after.mySeat ? 'win' : 'lose', delay: RESULT_DELAY })
+  }
 
   if (isMyTurn && before.turn !== after.turn) cues.push({ sound: 'turn', delay: TURN_DELAY })
   return cues
