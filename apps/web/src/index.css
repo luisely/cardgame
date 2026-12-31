@@ -5,6 +5,8 @@
 @custom-variant tall (@media (min-height: 720px));
 /* Room beside the largest hand and above the stones for the corner of the decks. */
 @custom-variant roomy (@media (min-width: 80rem) and (min-height: 700px));
+/* Full HD monitors and up, where the hand grows with the window. */
+@custom-variant wide (@media (min-width: 100rem));
 
 /* Self-hosted so the first paint does not wait on a third-party stylesheet. Latin only. */
 @font-face {
@@ -190,6 +192,287 @@ body {
 @keyframes stone-aura-breathe {
   from { transform: scale(0.88); opacity: 0.4; }
   to { transform: scale(1.12); opacity: 0.7; }
+}
+
+/*
+ * Foil of the special cards: an engraving that lights up where the light falls, glitter, a
+ * bevelled frame and a raised symbol. All of it reads the same light, --foil-x and --foil-y,
+ * and the same lean, --tilt-x and --tilt-y. Registered, so that they can be eased.
+ */
+@property --foil-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 32%;
+}
+
+@property --foil-y {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 22%;
+}
+
+@property --tilt-x {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@property --tilt-y {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.foil,
+.foil > * {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Quiet by default (stones, discard, rules) and in full only in the hand. */
+.foil {
+  opacity: 0.7;
+}
+
+.hand .foil {
+  opacity: 1;
+}
+
+.foil-diamond {
+  --glow: #7dd3fc;
+  --etch: url('./view/assets/foil/facets.svg');
+  --ink: linear-gradient(115deg, #ff5c9a, #ffd166 17%, #7dffb0 34%, #5cd6ff 50%, #a58bff 67%, #ff7ad9 84%, #ff5c9a);
+  --shade: rgb(10 10 40 / 0.45);
+  --metal: #fff, #8fa3c4 12%, #f4f8ff 24%, #6f7fa3 38%, #fff 50%, #8fa3c4 62%, #f4f8ff 74%, #6f7fa3 88%, #fff;
+}
+
+.foil-spell {
+  --glow: #d946ef;
+  --etch: url('./view/assets/foil/arcane.svg');
+  --ink: linear-gradient(115deg, #6ee7ff, #8b7bff 25%, #ff7bf5 50%, #8b7bff 75%, #6ee7ff);
+  --shade: rgb(8 0 30 / 0.7);
+  --metal: #f5d0fe, #7e22ce 12%, #d8b4fe 24%, #4c1d95 38%, #f5d0fe 50%, #7e22ce 62%, #a5f3fc 74%, #4c1d95 88%, #f5d0fe;
+}
+
+.foil-god {
+  --glow: #fbbf24;
+  --etch: url('./view/assets/foil/sunburst.svg');
+  --ink: linear-gradient(115deg, #8a5a12, #ffe9a8 20%, #c98a1e 38%, #fff3c9 52%, #a86c12 68%, #ffdf8a 84%, #8a5a12);
+  --shade: rgb(0 0 0 / 0.65);
+  --metal: #fff3c4, #92600f 12%, #ffd76a 24%, #6b430a 38%, #fff3c4 50%, #92600f 62%, #ffd76a 74%, #6b430a 88%, #fff3c4;
+}
+
+/* Normal cards: the pattern of the suit and a frame, both in tones of the card itself. */
+.foil-fire,
+.foil-sun,
+.foil-leaf,
+.foil-water,
+.foil-night,
+.foil-rock {
+  --ink: linear-gradient(115deg, var(--lit), color-mix(in srgb, var(--suit) 20%, white) 50%, var(--lit));
+  --glow: color-mix(in srgb, var(--suit) 75%, white);
+  --lit: color-mix(in srgb, var(--suit) 45%, white);
+  --dim: color-mix(in srgb, var(--suit) 60%, black);
+  --shade: rgb(0 0 0 / 0.4);
+  --metal: var(--lit), var(--dim) 12%, var(--suit) 24%, var(--dim) 38%, var(--lit) 50%, var(--dim) 62%, var(--suit) 74%, var(--dim) 88%, var(--lit);
+}
+
+.foil-fire {
+  --etch: url('./view/assets/foil/fire.svg');
+  --suit: var(--color-red-600);
+}
+
+.foil-sun {
+  --etch: url('./view/assets/foil/sun.svg');
+  --suit: var(--color-amber-500);
+  --shade: rgb(150 50 0 / 0.45);
+}
+
+.foil-leaf {
+  --etch: url('./view/assets/foil/leaf.svg');
+  --suit: var(--color-green-600);
+}
+
+.foil-water {
+  --etch: url('./view/assets/foil/water.svg');
+  --suit: var(--color-blue-600);
+}
+
+.foil-night {
+  --etch: url('./view/assets/foil/night.svg');
+  --suit: var(--color-violet-600);
+}
+
+.foil-rock {
+  --etch: url('./view/assets/foil/rock.svg');
+  --suit: var(--color-slate-400);
+  --shade: rgb(30 41 59 / 0.4);
+}
+
+/* Darker towards the edges, which gives the light somewhere to stand out. */
+.foil-shade {
+  background: radial-gradient(ellipse at 50% 42%, transparent 35%, var(--shade));
+}
+
+/* Faint everywhere and bright under the light, as an engraving is. */
+.foil-etch {
+  background: var(--ink) var(--foil-x) var(--foil-y) / 220% 220%;
+  mask-image: var(--etch), radial-gradient(circle at var(--foil-x) var(--foil-y), black 10%, rgb(0 0 0 / 0.3) 75%);
+  mask-size: cover, auto;
+  mask-position: center;
+  mask-composite: intersect;
+}
+
+.foil-glitter {
+  background: url('./view/assets/foil/glitter.svg') 0 0 / 90px;
+  mask-image: radial-gradient(circle at var(--foil-x) var(--foil-y), black, transparent 60%);
+  mix-blend-mode: overlay;
+}
+
+.foil-glare {
+  background: radial-gradient(circle at var(--foil-x) var(--foil-y), rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1) 35%, transparent 60%);
+  mix-blend-mode: soft-light;
+}
+
+/* Fades behind the corner and the middle: on a normal card the number is what matters, and the
+   corner is all that shows of a covered one. */
+:is(.foil-fire, .foil-sun, .foil-leaf, .foil-water, .foil-night, .foil-rock) .foil-etch {
+  opacity: 0.75;
+  mask-image:
+    var(--etch),
+    radial-gradient(circle at var(--foil-x) var(--foil-y), black 10%, rgb(0 0 0 / 0.35) 75%),
+    radial-gradient(ellipse 36% 38% at 12% 14%, rgb(0 0 0 / 0.08) 60%, black),
+    radial-gradient(ellipse 42% 32% at 50% 50%, rgb(0 0 0 / 0.12) 45%, black);
+  mask-size: cover, auto, auto, auto;
+}
+
+/* The same light without a blend mode: there can be more than fifty normal cards in view. */
+.foil-light {
+  background: radial-gradient(circle at var(--foil-x) var(--foil-y), rgb(255 255 255 / 0.28), transparent 60%);
+}
+
+/* Bevelled metal, whose highlights run around the frame as the card leans. */
+.foil .foil-frame {
+  border-radius: inherit;
+  padding: 4cqw;
+  background: conic-gradient(from calc(35deg + var(--tilt-y) * 7 - var(--tilt-x) * 7), var(--metal));
+  mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+}
+
+.foil .foil-groove {
+  inset: 4cqw;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.6),
+    inset 0 1px 3px rgb(0 0 0 / 0.55);
+}
+
+/* A band of light that crosses the card. Only a transform moves, so it costs little. */
+.foil-sheen {
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.18) 44%, rgb(255 255 255 / 0.75) 50%, rgb(255 255 255 / 0.18) 56%, transparent 62%);
+  mix-blend-mode: overlay;
+  transform: translateX(-120%);
+}
+
+/* Raised over the card: lit from above, with a shadow, and shifting against the lean. */
+.foil-symbol {
+  filter: drop-shadow(0 0.7px 0 rgb(0 0 0 / 0.55)) drop-shadow(0 3px 3px rgb(0 0 0 / 0.45));
+}
+
+/* The number, raised like the symbols. A text shadow, far cheaper than a filter. */
+.foil-value {
+  text-shadow:
+    0 0.02em 0 rgb(0 0 0 / 0.45),
+    0 0.08em 0.12em rgb(0 0 0 / 0.4);
+}
+
+/* Dark ink is lifted by a light edge instead. */
+.foil-sun .foil-value,
+.foil-rock .foil-value {
+  text-shadow:
+    0 0.025em 0 rgb(255 255 255 / 0.5),
+    0 0.08em 0.12em rgb(0 0 0 / 0.25);
+}
+
+/* Under the mouse a card lights up around the edge, in its own colour. */
+.foil-tilt > .foil-face {
+  transition: box-shadow 0.2s ease-out;
+}
+
+@media (hover: hover) {
+  .foil-tilt:enabled:hover > .foil-face {
+    box-shadow:
+      0 0 0 1px var(--glow),
+      0 0 16px 1px color-mix(in srgb, var(--glow) 65%, transparent),
+      0 10px 18px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* A disabled button never hears the mouse leave, and would stay leaning. */
+.foil-tilt:disabled {
+  --foil-x: 32% !important;
+  --foil-y: 22% !important;
+  --tilt-x: 0deg !important;
+  --tilt-y: 0deg !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .foil-tilt {
+    transform: perspective(380px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    /* Settles past the rest position and back, as something with weight does. */
+    transition:
+      translate 0.15s ease-out,
+      box-shadow 0.15s ease-out,
+      --foil-x 0.6s ease-out,
+      --foil-y 0.6s ease-out,
+      --tilt-x 0.7s cubic-bezier(0.3, 2.2, 0.5, 1),
+      --tilt-y 0.7s cubic-bezier(0.3, 2.2, 0.5, 1);
+  }
+
+  /* Close behind the mouse while it is on the card. */
+  .foil-tilt:hover {
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+  }
+
+  .foil-tilt :is(.foil-symbol, .foil-value) {
+    translate: calc((var(--foil-x) - 50%) * 0.1) calc((var(--foil-y) - 50%) * 0.1);
+  }
+
+  .hand .foil-sheen {
+    animation: foil-sweep 7s ease-in-out infinite;
+  }
+
+  /* The card picked is the one in the light. It stands for the mouse on touch screens. */
+  .hand [aria-pressed='true'] .foil-sheen {
+    animation-duration: 3.5s;
+  }
+
+  .hand [aria-pressed='true'].foil-tilt {
+    animation: foil-sway 6s ease-in-out infinite;
+  }
+
+  /* Leaves the light to the mouse. Not on touch screens, where a tap leaves :hover stuck. */
+  @media (hover: hover) {
+    .hand [aria-pressed='true'].foil-tilt:hover {
+      animation: none;
+    }
+  }
+}
+
+/* Crosses in the first third and waits out the rest. */
+@keyframes foil-sweep {
+  0% { transform: translateX(-120%); }
+  35%, 100% { transform: translateX(120%); }
+}
+
+/* Turns the card slowly under a lamp. */
+@keyframes foil-sway {
+  0%, 100% { --foil-x: 32%; --foil-y: 22%; --tilt-x: 0deg; --tilt-y: 0deg; }
+  25% { --foil-x: 90%; --foil-y: 20%; --tilt-x: 5deg; --tilt-y: 9deg; }
+  50% { --foil-x: 75%; --foil-y: 85%; --tilt-x: -6deg; --tilt-y: 5deg; }
+  75% { --foil-x: 10%; --foil-y: 65%; --tilt-x: -3deg; --tilt-y: -9deg; }
 }
 
 .btn-buy {

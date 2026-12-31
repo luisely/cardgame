@@ -9,6 +9,8 @@ import { StoneBoard } from '../../components/StoneBoard'
 import { TurnBar } from '../../components/TurnBar'
 import { useTurn, type GameActions } from '../../components/useTurn'
 import { TurnCorner } from '../../components/TurnCorner'
+import { useGameSounds } from '../../../sound/useGameSounds'
+import { MuteButton } from '../../components/MuteButton'
 import { MatchPointNotice } from '../../components/MatchPointNotice'
 import { OpponentHand } from '../../components/OpponentHand'
 import { Scoreboard } from '../../components/Scoreboard'
@@ -42,6 +44,7 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
   const myMatchPoints = findMatchPoints(view.stones, me)
   const oppMatchPoints = findMatchPoints(view.stones, opp)
   const iWon = view.winner === me
+  useGameSounds(view)
 
   /** What to do now or, as turns do not alternate when a player has to pass, why it is so. */
   const turnDetail = () => {
@@ -93,15 +96,22 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
               <FaCircleQuestion className="h-5 w-5 2xl:h-7 2xl:w-7" />
             </button>
 
+            <MuteButton />
+
             {canRematch && (
               <button
                 type="button"
                 onClick={onRematch}
+                aria-label="Nova partida"
                 disabled={!isOnline || !view.opponentConnected}
                 title={view.opponentConnected ? undefined : 'Aguardando o oponente reconectar'}
                 className="animate-slideDownAndFade whitespace-nowrap text-xs md:text-sm 2xl:text-base font-medium px-1.5 md:px-2 py-1 rounded-md bg-emerald-700 transition-colors hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
               >
-                Nova partida
+                {/* The narrowest phones have no room for the longer name. */}
+                <span className="max-[24rem]:hidden">Nova partida</span>
+                <span aria-hidden className="hidden max-[24rem]:inline">
+                  Revanche
+                </span>
               </button>
             )}
           </span>

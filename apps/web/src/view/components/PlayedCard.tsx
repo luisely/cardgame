@@ -94,16 +94,17 @@ export function PlayedCard({
   }, [card.id, slotRef])
 
   return (
-    // Slides over when another card joins the same side.
-    <m.div ref={slotRef} layout="position" className={`relative ${box}`}>
-      {/* flow-root keeps the face's margin inside, showing the light frame on every edge. */}
+    // Slides over when another card joins the same side. On its own layer: otherwise each card
+    // that lands makes Chrome draw its neighbours again, engravings and all.
+    <m.div ref={slotRef} layout="position" className={`relative will-change-transform ${box}`}>
+      {/* flow-root keeps the face's margin inside, leaving the same gap on every edge. */}
       {/* Never `transition` or `transition-all` here: CSS would also ease the transform that the
           flight writes, and Firefox then plays it twice. */}
       <div
         ref={cardRef}
         data-pickable={!!onPick}
         data-picked={isPicked}
-        className="relative flow-root h-full rounded-md shadow-md shadow-black/40 transition-colors hover:bg-slate-100 cursor-not-allowed data-[pickable=true]:ring-2 data-[pickable=true]:ring-fuchsia-400 data-[pickable=true]:hover:brightness-125 data-[picked=true]:ring-2 data-[picked=true]:ring-emerald-400"
+        className="relative flow-root h-full rounded-md shadow-md shadow-black/40 transition-colors cursor-not-allowed data-[pickable=true]:ring-2 data-[pickable=true]:ring-fuchsia-400 data-[pickable=true]:hover:brightness-125 data-[picked=true]:ring-2 data-[picked=true]:ring-emerald-400"
       >
         <AnyCardFace card={card} assumed={assumed} isColorRelevant={isColorRelevant} />
         {onPick && (

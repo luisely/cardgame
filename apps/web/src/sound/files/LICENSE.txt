@@ -1,0 +1,6 @@
+From "Casino Audio" and "RPG sounds", by Kenney (www.kenney.nl), trimmed and converted.
+License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+
+place-*  Casino Audio, card-place-1 to 4
+draw-*   Casino Audio, card-slide-4, 6, 7 and 8
+stone-1  RPG sounds, doorClose_4

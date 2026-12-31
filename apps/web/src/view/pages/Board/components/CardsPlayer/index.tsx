@@ -37,7 +37,8 @@ function HandCard({ card, index, ...button }: HandCardProps) {
       ref={slotRef}
       layout="position"
       transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-      className="group relative"
+      // Its own layer, as the whole hand slides on every play. See useCardFlight.
+      className="group relative will-change-transform"
     >
       <div ref={cardRef}>
         <CardButton card={card} {...button} />
@@ -45,6 +46,12 @@ function HandCard({ card, index, ...button }: HandCardProps) {
     </m.div>
   )
 }
+
+/**
+ * Height of the hand on large screens. It takes a share of the height left over by the board,
+ * so that two open hands (local mode) still fit, and is never smaller than on a laptop.
+ */
+const WIDE_HAND_HEIGHT = 'clamp(8rem, 40vh - 185px, 14rem)'
 
 type CardsPlayerProps = {
   data: AnyCard[]
@@ -60,9 +67,16 @@ export function CardsPlayer({ data, turn, onTap, side }: CardsPlayerProps) {
     <div
       // Lit on the turn, even while the cards are locked by a lost connection.
       data-turn={turn.isMyTurn}
-      className={`hand ${side === 'up' ? 'hand-up' : ''} flex items-center justify-center gap-0.5 md:gap-1 h-22 md:h-32 w-full`}
-      // Phones: every card shrinks a little rather than letting the hand overflow.
-      style={{ '--hand-card': `min(3.5rem, calc((100vw - 0.5rem) / ${data.length || 1} - 2px))` } as CSSProperties}
+      className={`hand ${side === 'up' ? 'hand-up' : ''} flex items-center justify-center gap-0.5 md:gap-1 h-22 md:h-32 wide:h-(--wide-hand) w-full`}
+      style={
+        {
+          // Phones: every card shrinks a little rather than letting the hand overflow.
+          '--hand-card': `min(3.5rem, calc((100vw - 0.5rem) / ${data.length || 1} - 2px))`,
+          '--wide-hand': WIDE_HAND_HEIGHT,
+          // The 40rem are for the corner of the decks, beside the hand drawn on top.
+          '--wide-hand-card': `min(calc((${WIDE_HAND_HEIGHT} - 1rem) * 0.7), calc((100vw - 40rem) / ${data.length || 1} - 4px))`,
+        } as CSSProperties
+      }
     >
       {data.map((card, index) => (
         <HandCard
