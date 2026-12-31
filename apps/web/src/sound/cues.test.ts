@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createStones } from '@shared/createStones'
 import { GameEngine } from '@shared/gameEngine'
 import type { GameMode } from '@shared/mode'
+import type { StoneCard } from '@shared/card'
 import type { PlayerView } from '@shared/protocol'
+import type { SpecialKind } from '@shared/specialCards'
+import type { Stone } from '@shared/stone'
 import { cuesBetween } from './cues'
 
 function newMatch(mode: GameMode = 'classic') {
@@ -61,6 +64,52 @@ describe('cuesBetween', () => {
     const delayOf = (view: PlayerView) => cuesBetween(before, view).find((cue) => cue.sound === 'stone')?.delay
     expect(delayOf(claim(3))).toBe(0)
     expect(delayOf(claim(6))).toBeGreaterThan(0.5)
+  })
+
+  it('celebrates a stone with its new owner, unless it ends the match', () => {
+    const before = newMatch().viewFor('top')
+    const stones = createStones()
+    stones[2] = { ...stones[2], winner: 'top', totalCardsStone: 3 }
+    const mine: PlayerView = { ...before, stones }
+    expect(names(before, mine)).toEqual(['stone', 'prize'])
+    expect(names(before, { ...mine, mySeat: 'bottom' }, true)).toEqual(['stone', 'prize'])
+    expect(names({ ...before, mySeat: 'bottom', turn: 'bottom' }, { ...mine, mySeat: 'bottom', turn: 'bottom' })).toEqual(['stone'])
+    expect(names(before, { ...mine, phase: 'finished', winner: 'top' })).toEqual(['stone', 'win'])
+  })
+
+  it('gives each kind of special card its own sound', () => {
+    const start = newMatch('special').viewFor('top')
+    const played = (kind: SpecialKind, overrides: Partial<PlayerView>): PlayerView => ({
+      ...start,
+      ...overrides,
+      special: {
+        ...start.special!,
+        specialsPlayed: { top: 1, bottom: 0 },
+        lastSpecial: { seat: 'top', kind },
+        ...overrides.special,
+      },
+    })
+    const onStone = (change: Partial<Stone>) => {
+      const stones = createStones()
+      stones[0] = { ...stones[0], ...change }
+      return { stones }
+    }
+    const pearl: StoneCard = { id: 'pearl', special: 'pearl' }
+
+    expect(names(start, played('pearl', onStone({ top: { cards: [pearl], points: 0 } })))).toEqual(['place', 'diamond'])
+    expect(names(start, played('nullify', onStone({ spells: ['nullify'] })))).toEqual(['spell'])
+    expect(names(start, played('odin', {}))).toEqual(['god'])
+  })
+
+  it('tells a win from a defeat, and celebrates either on a shared screen', () => {
+    const before = newMatch().viewFor('top')
+    const won: PlayerView = { ...before, phase: 'finished', winner: 'top' }
+    const lost: PlayerView = { ...won, winner: 'bottom' }
+    expect(names(before, won)).toEqual(['win'])
+    expect(names(before, lost)).toEqual(['lose'])
+    expect(names(before, lost, true)).toEqual(['win'])
+    expect(names(won, won)).toEqual([])
+    expect(names(null, { ...lost, stones: before.stones })).toEqual([])
   })
 
   it('calls nobody once the match is over, and deals again on a rematch', () => {
