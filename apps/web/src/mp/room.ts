@@ -1,4 +1,10 @@
+import { isStoneCount, STONE_COUNT, type StoneCount } from '@shared/createStones'
 import { isGameMode, type GameMode } from '@shared/mode'
+
+/** What whoever creates a match gets to choose. */
+export type MatchSettings = { mode: GameMode; stoneCount: StoneCount }
+
+const DEFAULTS: MatchSettings = { mode: 'classic', stoneCount: STONE_COUNT }
 
 /** Long, unguessable room id (no auth, so the link is the secret). */
 export function createRoomId(): string {
@@ -16,20 +22,37 @@ export function roomUrl(roomId: string): string {
   return url.toString()
 }
 
-/** Mode asked for in the address, set by whoever creates a match. */
-export function modeFromUrl(): GameMode {
-  const mode = new URLSearchParams(window.location.search).get('mode')
-  return isGameMode(mode) ? mode : 'classic'
+/** Settings asked for in the address, set by whoever creates a match. */
+export function settingsFromUrl(): MatchSettings {
+  const params = new URLSearchParams(window.location.search)
+  const mode = params.get('mode')
+  const stoneCount = Number(params.get('stones'))
+  return {
+    mode: isGameMode(mode) ? mode : DEFAULTS.mode,
+    stoneCount: isStoneCount(stoneCount) ? stoneCount : DEFAULTS.stoneCount,
+  }
+}
+
+/** Only what differs from the usual match, to keep addresses short. */
+function goTo(url: URL, { mode, stoneCount }: MatchSettings): void {
+  if (mode !== DEFAULTS.mode) url.searchParams.set('mode', mode)
+  if (stoneCount !== DEFAULTS.stoneCount) url.searchParams.set('stones', String(stoneCount))
+  window.location.assign(url.toString())
 }
 
 /**
- * The mode travels only in the creator's address, never in the invite: the room keeps the
- * one it was opened with.
+ * The settings travel only in the creator's address, never in the invite: the room keeps
+ * the ones it was opened with.
  */
-export function goToRoom(roomId: string, mode: GameMode = 'classic'): void {
-  const url = new URL(roomUrl(roomId))
-  if (mode !== 'classic') url.searchParams.set('mode', mode)
-  window.location.assign(url.toString())
+export function goToRoom(roomId: string, settings = DEFAULTS): void {
+  goTo(new URL(roomUrl(roomId)), settings)
+}
+
+export function goToLocal(settings: MatchSettings): void {
+  const url = new URL(window.location.href)
+  url.search = '?local=1'
+  url.hash = ''
+  goTo(url, settings)
 }
 
 export function goHome(): void {

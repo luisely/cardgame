@@ -1,3 +1,4 @@
+import { STONE_COUNT } from '@shared/createStones'
 import type { GameMode } from '@shared/mode'
 import type { Player } from '@shared/player'
 import type { Stone } from '@shared/stone'
@@ -22,7 +23,7 @@ export function StoneBoard({ stones, mode, up, down, ownerNames, turn }: StoneBo
   const mySide: BoardSide = turn.seat === up ? 'up' : 'down'
 
   return (
-    <div className="grid gap-x-1" style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}>
+    <div className={`grid gap-x-1 ${stones.length > STONE_COUNT ? 'nine' : ''}`} style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}>
       {stones.map((stone, index) => {
         const target = turn.targetOf(index)
         return (

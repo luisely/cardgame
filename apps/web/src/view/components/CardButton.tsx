@@ -35,14 +35,17 @@ export const CardButton = memo(function CardButton({
       onClick={(event) => onSelect(card, event.currentTarget)}
       className={twMerge(
         // Phones: as wide as the number of cards allows, see CardsPlayer.
-        'block w-(--hand-card) aspect-[7/10] md:w-20 wide:w-(--wide-hand-card)',
+        '[--w:var(--hand-card)] md:[--w:5rem] wide:[--w:var(--wide-hand-card)]',
+        // Whole pixels, and even ones as the hand is centred: Firefox blurs the engraving of
+        // a card that ends halfway through a pixel.
+        'block w-(--w) aspect-[7/10] h-[round(calc(var(--w)/0.7),2px)]',
         // No double-tap zoom, which would swallow quick taps on phones.
         'rounded-md touch-manipulation disabled:cursor-not-allowed',
         'foil-tilt',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
         // Cards lift towards the board, which is below the hand drawn on top.
         isSelected
-          ? 'bg-zinc-950 ring-2 ring-emerald-400 -translate-y-3 data-[side=up]:translate-y-3'
+          ? '-translate-y-3 data-[side=up]:translate-y-3'
           : 'motion-safe:group-hover:enabled:-translate-y-1 motion-safe:group-hover:enabled:data-[side=up]:translate-y-1',
       )}
     >

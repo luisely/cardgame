@@ -51,7 +51,7 @@ export function CardFace({ card, className }: CardFaceProps) {
   return (
     <div
       className={twMerge(
-        '@container relative h-[96%] m-[2px] rounded overflow-hidden flex items-center justify-center',
+        '@container relative h-[calc(100%-4px)] m-[2px] rounded overflow-hidden flex items-center justify-center',
         'bg-linear-to-br from-white/15 via-transparent to-black/20 isolate',
         colorVariants[card.color],
         `foil-face ${FOILS[card.color]}`,

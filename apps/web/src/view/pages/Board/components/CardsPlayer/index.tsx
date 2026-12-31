@@ -51,7 +51,7 @@ function HandCard({ card, index, ...button }: HandCardProps) {
  * Height of the hand on large screens. It takes a share of the height left over by the board,
  * so that two open hands (local mode) still fit, and is never smaller than on a laptop.
  */
-const WIDE_HAND_HEIGHT = 'clamp(8rem, 40vh - 185px, 14rem)'
+const WIDE_HAND_HEIGHT = 'round(down, clamp(8rem, 40vh - 185px, 14rem), 2px)'
 
 type CardsPlayerProps = {
   data: AnyCard[]
@@ -74,7 +74,7 @@ export function CardsPlayer({ data, turn, onTap, side }: CardsPlayerProps) {
           '--hand-card': `min(3.5rem, calc((100vw - 0.5rem) / ${data.length || 1} - 2px))`,
           '--wide-hand': WIDE_HAND_HEIGHT,
           // The 40rem are for the corner of the decks, beside the hand drawn on top.
-          '--wide-hand-card': `min(calc((${WIDE_HAND_HEIGHT} - 1rem) * 0.7), calc((100vw - 40rem) / ${data.length || 1} - 4px))`,
+          '--wide-hand-card': `round(down, min((${WIDE_HAND_HEIGHT} - 1rem) * 0.7, (100vw - 40rem) / ${data.length || 1} - 4px), 2px)`,
         } as CSSProperties
       }
     >

@@ -4,7 +4,7 @@ import { DeckKind, GameErrorCode, GamePhase, PlayerView, Seat, TurnStep } from '
 import { deck as fullDeck, shuffle as defaultShuffle } from './deck'
 import { handSizeOf, type GameMode } from './mode'
 import { canClaimStone, findClaimableStones, otherPlayer as other } from './claimStone'
-import { createStones, isSideComplete } from './createStones'
+import { createStones, isSideComplete, type StoneCount } from './createStones'
 import {
   isDiamond,
   isNormal,
@@ -96,9 +96,10 @@ export class GameEngine {
 
   /**
    * Assign a seat by arrival order, or reclaim an existing seat (reconnection). Null if the
-   * room is full. The mode is settled by whoever arrives first and never changes after.
+   * room is full. The mode and the number of stones are settled by whoever arrives first and
+   * never change after.
    */
-  join(playerId: string, mode: GameMode = 'classic'): Seat | null {
+  join(playerId: string, mode: GameMode = 'classic', stoneCount?: StoneCount): Seat | null {
     const existing = this.seatOf(playerId)
     if (existing) {
       this.connected[existing] = true
@@ -108,7 +109,10 @@ export class GameEngine {
     const free = SEATS.find((seat) => this.seats[seat] === null)
     if (!free) return null
 
-    if (this.occupiedSeats().length === 0) this.mode = mode
+    if (this.occupiedSeats().length === 0) {
+      this.mode = mode
+      this.stones = createStones(stoneCount)
+    }
     this.seats[free] = playerId
     this.connected[free] = true
 
@@ -147,7 +151,8 @@ export class GameEngine {
             lastSpecial: null,
           }
         : null
-    this.stones = createStones()
+    // As many as there were: a rematch keeps the length of the match.
+    this.stones = createStones(this.stones.length)
     this.turn = 'top'
     this.phase = 'playing'
   }
@@ -445,7 +450,7 @@ export class GameEngine {
 
   /**
    * Both players passed in a row, so nothing would ever change again. The open stones are
-   * decided in order until someone wins, which must happen: all seven would have an owner.
+   * decided in order until someone wins, which must happen: all of them would have an owner.
    */
   private settleDeadlock(firstToPass: Seat) {
     for (const [stoneIndex, stone] of this.stones.entries()) {

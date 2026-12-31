@@ -4,7 +4,7 @@ import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
 import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
 import { SPECIAL_HAND_SIZE } from '@shared/mode'
 import { SPECIAL_DECK } from '@shared/specialCards'
-import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
+import { ADJACENT_STONES_TO_WIN, stonesToWin } from '@shared/winCondition'
 import { memo } from 'react'
 import { CardFace } from './CardFace'
 import { EffectText } from './EffectText'
@@ -16,15 +16,17 @@ import { Modal } from './Modal'
 type RulesModalProps = {
   open: boolean
   onClose: () => void
+  /** How many stones this match is played for. */
+  stoneCount?: number
 }
 
 /** Every figure comes from the shared rules, so the panel cannot drift from the game. */
-const FACTS: Array<{ value: string; label: string }> = [
+const factsOf = (stoneCount: number): Array<{ value: string; label: string }> => [
   { value: String(deck.length), label: 'cartas no baralho' },
   { value: String(DECK_COLORS.length), label: 'cores diferentes' },
   { value: `${CARD_VALUES[0]}–${CARD_VALUES[CARD_VALUES.length - 1]}`, label: 'valores por cor' },
   { value: String(HAND_SIZE), label: 'cartas na mão' },
-  { value: String(STONE_COUNT), label: 'pedras em disputa' },
+  { value: String(stoneCount), label: 'pedras em disputa' },
   { value: String(CARDS_PER_STONE_SIDE), label: 'cartas por lado' },
 ]
 
@@ -40,11 +42,11 @@ function ComboExample({ cards }: { cards: Card[] }) {
   )
 }
 
-/** The seven stones, with a winning run of adjacent ones highlighted. */
-function AdjacencyExample() {
+/** The row of stones, with a winning run of adjacent ones highlighted. */
+function AdjacencyExample({ stoneCount }: { stoneCount: number }) {
   return (
     <div aria-hidden className="flex gap-1 justify-center">
-      {Array.from({ length: STONE_COUNT }, (_, index) => {
+      {Array.from({ length: stoneCount }, (_, index) => {
         const claimed = index >= 2 && index < 2 + ADJACENT_STONES_TO_WIN
         return <span key={index} className={`h-2.5 w-7 rounded-full ${claimed ? 'bg-emerald-500' : 'bg-zinc-700'}`} />
       })}
@@ -57,7 +59,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 /** Presentational: shared by the local (hotseat) board, the online room and the home screen. */
-export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModalProps) {
+export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount = STONE_COUNT }: RulesModalProps) {
   return (
     <Modal open={open} title="Como jogar" onClose={onClose} className="xl:max-w-5xl">
       {/* One column by default; rules on the left and combinations on the right once there is
@@ -68,12 +70,12 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
           <section className="flex flex-col gap-3">
             <SectionTitle>Objetivo</SectionTitle>
             <p className="text-white/80">
-              Ganha quem conquistar <b className="text-white">{STONES_TO_WIN} pedras</b>, ou{' '}
+              Ganha quem conquistar <b className="text-white">{stonesToWin(stoneCount)} pedras</b>, ou{' '}
               <b className="text-white">{ADJACENT_STONES_TO_WIN} pedras vizinhas</b>.
             </p>
-            <AdjacencyExample />
+            <AdjacencyExample stoneCount={stoneCount} />
             <p className="text-xs text-zinc-500 text-center">
-              {ADJACENT_STONES_TO_WIN} vizinhas entre as {STONE_COUNT} pedras já encerram a partida
+              {ADJACENT_STONES_TO_WIN} vizinhas entre as {stoneCount} pedras já encerram a partida
             </p>
           </section>
 
@@ -109,7 +111,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose }: RulesModal
           <section className="flex flex-col gap-3">
             <SectionTitle>O baralho</SectionTitle>
             <dl className="grid grid-cols-2 gap-2">
-              {FACTS.map((fact) => (
+              {factsOf(stoneCount).map((fact) => (
                 // Term before description keeps the list valid; column-reverse puts the
                 // number on top without reading the label twice to a screen reader.
                 <div

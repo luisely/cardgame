@@ -33,7 +33,7 @@ export function Layout() {
   )
 
   return (
-    <main className="flex flex-col items-center justify-center h-full table-surface">
+    <main className="flex flex-col items-center justify-center h-full table-surface two-hands">
       {/* Capped rather than fully fluid so ultrawide screens don't stretch the board into
           near-empty columns; px-6 keeps it off the edges at the 2xl breakpoint itself. */}
       <div className="relative flex flex-col text-white w-full h-full max-w-xl md:max-w-3xl lg:max-w-5xl xl:max-w-7xl 2xl:max-w-[1800px] 2xl:px-6">

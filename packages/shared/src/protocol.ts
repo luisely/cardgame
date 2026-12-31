@@ -1,5 +1,5 @@
 import type { AnyCard } from './card'
-import { STONE_COUNT } from './createStones'
+import { isStoneCount, LONG_STONE_COUNT, type StoneCount } from './createStones'
 import { isGameMode, type GameMode } from './mode'
 import { Player } from './player'
 import type { SpecialKind, SpecialMove } from './specialCards'
@@ -53,7 +53,8 @@ export type PlayerView = {
 }
 
 export type ClientMessage =
-  | { type: 'join'; playerId: string; /** Heeded only from whoever opens the room. */ mode?: GameMode }
+  // The mode and the number of stones are heeded only from whoever opens the room.
+  | { type: 'join'; playerId: string; mode?: GameMode; stoneCount?: StoneCount }
   | { type: 'placeCard'; stoneIndex: number; cardId: string }
   | { type: 'claimStone'; stoneIndex: number }
   | { type: 'playSpecial'; cardId: string; move: SpecialMove }
@@ -91,8 +92,9 @@ const MAX_PLAYER_ID_LENGTH = 64
 /** More than any effect ever asks for; the engine checks the exact number. */
 const MAX_RETURNED_CARDS = 3
 
+/** Of any match. Whether this one has the stone is for the engine to say. */
 const isStoneIndex = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < STONE_COUNT
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < LONG_STONE_COUNT
 
 const isOptional = <T>(value: unknown, check: (value: unknown) => value is T): value is T | undefined =>
   value === undefined || check(value)
@@ -118,12 +120,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
   if (typeof data !== 'object' || data === null) return null
 
-  const { type, playerId, stoneIndex, cardId, mode, move, deck, cardIds } = data as Record<string, unknown>
+  const { type, playerId, stoneIndex, cardId, mode, stoneCount, move, deck, cardIds } = data as Record<string, unknown>
   switch (type) {
     case 'join':
       if (typeof playerId !== 'string' || !playerId || playerId.length > MAX_PLAYER_ID_LENGTH) return null
-      if (!isOptional(mode, isGameMode)) return null
-      return { type, playerId, mode }
+      if (!isOptional(mode, isGameMode) || !isOptional(stoneCount, isStoneCount)) return null
+      return { type, playerId, mode, stoneCount }
     case 'placeCard':
       if (!isStoneIndex(stoneIndex) || typeof cardId !== 'string') return null
       return { type, stoneIndex, cardId }

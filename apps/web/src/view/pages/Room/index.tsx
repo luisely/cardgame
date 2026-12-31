@@ -1,3 +1,4 @@
+import type { StoneCount } from '@shared/createStones'
 import type { ReactNode } from 'react'
 import type { GameErrorCode } from '@shared/protocol'
 import { ServerGameProvider, useGame } from '../../../mp/ServerGameContext'
@@ -29,7 +30,7 @@ const ERROR_LABELS: Record<GameErrorCode, string> = {
 
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-6 text-center">
+    <main className="min-h-dvh bg-zinc-800 text-white flex items-center justify-center p-6 text-center">
       <div className="text-lg space-y-4">{children}</div>
     </main>
   )
@@ -68,7 +69,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   }
 
   if (view.phase === 'waiting') {
-    return <WaitingScreen roomId={roomId} mode={view.mode} />
+    return <WaitingScreen roomId={roomId} mode={view.mode} stoneCount={view.stones.length as StoneCount} />
   }
 
   const isOnline = status === 'open'
@@ -79,7 +80,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   else if (!view.opponentConnected) notice = 'Oponente desconectado'
 
   return (
-    <main className="relative h-screen">
+    <main className="relative h-dvh">
       {notice && (
         // Below the header, so it never hides whose turn it is.
         <div

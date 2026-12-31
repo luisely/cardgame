@@ -176,7 +176,7 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
         </div>
       </div>
 
-      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
+      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} stoneCount={view.stones.length} />
       <MatchResult
         message={view.winner ? (iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU') : ''}
         reason={view.winner ? winReasonText(view.stones, view.winner) : ''}

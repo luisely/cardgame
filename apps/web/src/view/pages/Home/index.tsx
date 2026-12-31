@@ -1,16 +1,54 @@
-import { ADJACENT_STONES_TO_WIN, STONES_TO_WIN } from '@shared/winCondition'
+import { LONG_STONE_COUNT, STONE_COUNT, type StoneCount } from '@shared/createStones'
+import { ADJACENT_STONES_TO_WIN, stonesToWin } from '@shared/winCondition'
 import type { GameMode } from '@shared/mode'
 import { useState } from 'react'
 import { FaCircleQuestion } from 'react-icons/fa6'
-import { createRoomId, extractRoomId, goToRoom } from '../../../mp/room'
+import { createRoomId, extractRoomId, goToLocal, goToRoom } from '../../../mp/room'
 import { GameLogo } from '../../components/GameLogo'
-import { MODE_LABELS } from '../../components/modeLabels'
+import { LENGTH_LABELS, MODE_LABELS } from '../../components/modeLabels'
 import { RulesModal } from '../../components/RulesModal'
 
 /** Room codes are hex ids, but hand-typed room names are accepted too. */
 const ROOM_CODE = /^[a-zA-Z0-9_-]{4,}$/
 
 const MODES: GameMode[] = ['classic', 'special']
+const LENGTHS: StoneCount[] = [STONE_COUNT, LONG_STONE_COUNT]
+
+type ChoiceProps<T extends string | number> = {
+  legend: string
+  name: string
+  options: T[]
+  labels: Record<T, string>
+  value: T
+  onChange: (value: T) => void
+}
+
+/** Two options side by side, one of them always chosen. */
+function Choice<T extends string | number>({ legend, name, options, labels, value, onChange }: ChoiceProps<T>) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm text-zinc-300">{legend}</legend>
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950/60 p-1">
+        {options.map((option) => (
+          <label
+            key={option}
+            className="flex cursor-pointer items-center justify-center rounded-md px-2 py-2 text-center text-xs md:text-sm leading-tight text-zinc-400 transition-colors hover:text-white has-checked:bg-zinc-700 has-checked:text-emerald-300 has-focus-visible:outline-2 has-focus-visible:outline-emerald-400"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="sr-only"
+            />
+            {labels[option]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
 
 export function Home() {
   const [code, setCode] = useState('')
@@ -18,8 +56,9 @@ export function Home() {
   const [isRulesOpen, setIsRulesOpen] = useState(false)
 
   const [mode, setMode] = useState<GameMode>('classic')
+  const [stoneCount, setStoneCount] = useState<StoneCount>(STONE_COUNT)
 
-  const createRoom = () => goToRoom(createRoomId(), mode)
+  const createRoom = () => goToRoom(createRoomId(), { mode, stoneCount })
 
   const joinRoom = (event: React.FormEvent) => {
     event.preventDefault()
@@ -32,14 +71,10 @@ export function Home() {
     goToRoom(id)
   }
 
-  const playLocal = () => {
-    const url = new URL(window.location.href)
-    url.search = mode === 'classic' ? '?local=1' : `?local=1&mode=${mode}`
-    window.location.assign(url.toString())
-  }
+  const playLocal = () => goToLocal({ mode, stoneCount })
 
   return (
-    <div className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
+    <div className="min-h-dvh bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
       <main className="w-full max-w-md flex flex-col items-center gap-7 animate-contentShow">
         <GameLogo className="w-44 md:w-52 drop-shadow-2xl animate-slideDownAndFade" />
 
@@ -48,33 +83,21 @@ export function Home() {
             Card Game
           </h1>
           <p className="text-sm md:text-base text-zinc-400">
-            Conquiste <b className="text-emerald-400">{STONES_TO_WIN} pedras</b> ou{' '}
+            Conquiste <b className="text-emerald-400">{stonesToWin(stoneCount)} pedras</b> ou{' '}
             <b className="text-emerald-400">{ADJACENT_STONES_TO_WIN} vizinhas</b> para ganhar.
           </p>
         </header>
 
         <section className="w-full flex flex-col gap-5 rounded-xl border border-zinc-700 bg-linear-to-b from-zinc-900 to-zinc-800/40 p-5 md:p-6 shadow-2xl">
-          <fieldset>
-            <legend className="mb-2 text-sm text-zinc-300">Modo da partida, online ou local</legend>
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950/60 p-1">
-              {MODES.map((option) => (
-                <label
-                  key={option}
-                  className="flex cursor-pointer items-center justify-center rounded-md px-2 py-2 text-center text-xs md:text-sm leading-tight text-zinc-400 transition-colors hover:text-white has-checked:bg-zinc-700 has-checked:text-emerald-300 has-focus-visible:outline-2 has-focus-visible:outline-emerald-400"
-                >
-                  <input
-                    type="radio"
-                    name="mode"
-                    value={option}
-                    checked={mode === option}
-                    onChange={() => setMode(option)}
-                    className="sr-only"
-                  />
-                  {MODE_LABELS[option]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <Choice legend="Modo, online ou local" name="mode" options={MODES} labels={MODE_LABELS} value={mode} onChange={setMode} />
+          <Choice
+            legend="Duração"
+            name="stones"
+            options={LENGTHS}
+            labels={LENGTH_LABELS}
+            value={stoneCount}
+            onChange={setStoneCount}
+          />
 
           <button
             type="button"
@@ -147,7 +170,7 @@ export function Home() {
         </footer>
       </main>
 
-      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} />
+      <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} stoneCount={stoneCount} />
     </div>
   )
 }
