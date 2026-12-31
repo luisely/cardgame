@@ -1,7 +1,14 @@
-import type { ReactNode } from 'react'
-import type { SpecialKind } from '@shared/specialCards'
+import { useId, type CSSProperties, type ReactNode } from 'react'
+import { isDiamondKind, type SpecialKind } from '@shared/specialCards'
 
-const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+// The ink is a variable so that the metal gradient can replace it, see SpecialSymbol.
+const line = {
+  fill: 'none',
+  style: { stroke: 'var(--ink-paint, currentColor)' },
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
 
 /** One drawing per special card, in a 24x24 box with `currentColor`, like the suit symbols. */
 const SYMBOLS: Record<SpecialKind, ReactNode> = {
@@ -64,9 +71,39 @@ const SYMBOLS: Record<SpecialKind, ReactNode> = {
   ),
 }
 
-export function SpecialSymbol({ kind, className }: { kind: SpecialKind; className?: string }) {
+type SpecialSymbolProps = {
+  kind: SpecialKind
+  className?: string
+  /** Shaded as polished metal, in tones of `currentColor`, instead of flat. */
+  isMetal?: boolean
+}
+
+export function SpecialSymbol({ kind, className, isMetal = false }: SpecialSymbolProps) {
+  // Per drawing: a gradient takes `currentColor` from where it is defined.
+  const id = `metal-${useId().replace(/\W/g, '')}`
+  // The cuts of a gem are drawn over its body, and need a plain ink to be seen on it.
+  const isGem = isDiamondKind(kind)
+  const paint = isMetal ? `url(#${id})` : 'currentColor'
+
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden focusable="false" className={className}>
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden
+      focusable="false"
+      className={className}
+      style={{ fill: paint, '--ink-paint': isGem ? 'currentColor' : paint } as CSSProperties}
+    >
+      {isMetal && (
+        // In the units of the drawing, or straight lines, which have no box, would vanish.
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="7" y1="1" x2="15" y2="23">
+          <stop offset="0" style={{ stopColor: 'color-mix(in srgb, currentColor 35%, white)' }} />
+          <stop offset="0.45" style={{ stopColor: 'currentColor' }} />
+          {/* The hard edge of a reflection. Stone has none, it just falls into shadow. */}
+          {!isGem && <stop offset="0.52" style={{ stopColor: 'color-mix(in srgb, currentColor 72%, black)' }} />}
+          {!isGem && <stop offset="0.6" style={{ stopColor: 'color-mix(in srgb, currentColor 60%, white)' }} />}
+          <stop offset="1" style={{ stopColor: `color-mix(in srgb, currentColor ${isGem ? 45 : 78}%, black)` }} />
+        </linearGradient>
+      )}
       {SYMBOLS[kind]}
     </svg>
   )

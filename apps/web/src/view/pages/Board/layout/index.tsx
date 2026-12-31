@@ -1,6 +1,7 @@
 import { otherPlayer } from '@shared/claimStone'
 import type { Player } from '@shared/player'
 import { findMatchPoints } from '@shared/winCondition'
+import { useGameSounds } from '../../../../sound/useGameSounds'
 import { MatchPointNotice } from '../../../components/MatchPointNotice'
 import { StoneBoard } from '../../../components/StoneBoard'
 import { TurnBar } from '../../../components/TurnBar'
@@ -14,6 +15,7 @@ const NAMES: Record<Player, string> = { top: 'TOP', bottom: 'BOTTOM' }
 export function Layout() {
   const { views, actions } = useBoard()
   const { stones, turn: turnPlayer, mode } = views.top
+  useGameSounds(views.top, true)
   // Hotseat: whoever is on turn acts; the other one may still read their special cards.
   const turns: Record<Player, Turn> = { top: useTurn(views.top, actions), bottom: useTurn(views.bottom, actions) }
   const turn = turns[turnPlayer]

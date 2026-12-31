@@ -27,6 +27,9 @@ export function useCardFlight(plan: (target: DOMRect) => Flight | null) {
     const { from, transition } = flight
     // Otherwise whatever is drawn later would cover the card on its way.
     slot.style.zIndex = '20'
+    // Moved as a finished picture. Chrome would draw all of its engraving again on every frame.
+    const card = cardRef.current
+    card.style.willChange = 'transform'
     const controls = animate(
       cardRef.current,
       { x: [from.x, 0], y: [from.y, 0], scale: [from.scale, 1], rotate: [from.rotate, 0] },
@@ -34,7 +37,10 @@ export function useCardFlight(plan: (target: DOMRect) => Flight | null) {
     )
     let isCurrent = true
     controls.then(() => {
-      if (isCurrent) slot.style.zIndex = ''
+      if (!isCurrent) return
+      slot.style.zIndex = ''
+      // Not kept: the picture was taken at the size the card had when it left.
+      card.style.willChange = ''
     })
 
     return () => {

@@ -14,6 +14,16 @@ export const colorVariants: Record<CardColor, string> = {
   zinc: 'bg-slate-400 text-zinc-950',
 }
 
+/** The engraving behind each suit, drawn in index.css. */
+const FOILS: Record<CardColor, string> = {
+  blue: 'foil-water',
+  yellow: 'foil-night',
+  green: 'foil-leaf',
+  orange: 'foil-sun',
+  red: 'foil-fire',
+  zinc: 'foil-rock',
+}
+
 /** Named after what is on screen: the `yellow` suit is drawn violet. */
 export const COLOR_NAMES: Record<CardColor, string> = {
   blue: 'azul',
@@ -42,20 +52,30 @@ export function CardFace({ card, className }: CardFaceProps) {
     <div
       className={twMerge(
         '@container relative h-[96%] m-[2px] rounded overflow-hidden flex items-center justify-center',
-        'bg-linear-to-br from-white/15 via-transparent to-black/20',
+        'bg-linear-to-br from-white/15 via-transparent to-black/20 isolate',
         colorVariants[card.color],
+        `foil-face ${FOILS[card.color]}`,
         className,
       )}
     >
       <span className="sr-only">{`${card.cardValue} ${COLOR_NAMES[card.color]}`}</span>
 
-      <span aria-hidden className="absolute left-[6cqw] top-[6cqw] flex flex-col items-center gap-[2cqw]">
+      {/* Plainer than a special card: its own colour only, no glitter and nothing that loops. */}
+      <span aria-hidden className="foil rounded">
+        <span className="foil-shade" />
+        <span className="foil-etch" />
+        <span className="foil-light" />
+        <span className="foil-groove" />
+        <span className="foil-frame" />
+      </span>
+
+      <span aria-hidden className="absolute left-[7cqw] top-[7cqw] flex flex-col items-center gap-[2cqw]">
         <span className="text-[24cqw] leading-none font-semibold">{card.cardValue}</span>
         <CardSymbol color={card.color} className="w-[20cqw]" />
       </span>
 
       <CardSymbol color={card.color} className="absolute w-[84cqw] opacity-20" />
-      <span aria-hidden className="relative italic leading-none text-[54cqw] drop-shadow-md">
+      <span aria-hidden className="foil-value relative italic leading-none text-[54cqw]">
         {card.cardValue}
       </span>
     </div>

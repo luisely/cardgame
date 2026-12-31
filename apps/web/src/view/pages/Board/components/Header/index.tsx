@@ -1,4 +1,5 @@
 import { FaCircleQuestion } from 'react-icons/fa6'
+import { MuteButton } from '../../../../components/MuteButton'
 import { Scoreboard } from '../../../../components/Scoreboard'
 import { TurnCorner } from '../../../../components/TurnCorner'
 import type { Turn } from '../../../../components/useTurn'
@@ -23,6 +24,8 @@ export function Header({ turn }: { turn: Turn }) {
           >
             <FaCircleQuestion className="h-5 w-5 2xl:h-7 2xl:w-7" />
           </button>
+
+          <MuteButton />
 
           {winner && (
             <button

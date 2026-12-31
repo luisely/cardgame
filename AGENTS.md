@@ -63,6 +63,7 @@ Monorepo com pnpm workspaces e Turborepo.
   - `src/mp/`: cliente online (socket, identidade, links de sala)
   - `src/view/pages/`: `Home`, `Room` (online), `Board` (local)
   - `src/view/components/`: peças visuais compartilhadas
+  - `src/sound/`: sons da partida (Web Audio, sem biblioteca) e a escolha de mudo
   - `src/view/motion/`: animações do tabuleiro (Motion) e o ponto de onde a carta foi jogada
 
 Import das regras: `@shared/<arquivo>`. O alias está nos `tsconfig.json` e em `apps/web/vite.config.ts`.
@@ -101,8 +102,12 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - `TurnCorner` reúne os baralhos, o descarte e o aviso da vez: faz parte do cabeçalho em telas pequenas e vira um painel no canto em telas grandes (variantes `tall` e `roomy`, em `index.css`).
 - As cartas especiais da mão podem ser lidas a qualquer momento, também fora da vez; `useTurn` só oferece alvos na etapa `play` de quem joga.
 - `HelpPanel` explica a carta especial acima da mão; textos, palavra-chave (`EffectText`) e cores ficam em `specialLabels.ts`. No celular cabem o título e duas linhas.
+- As gravuras são caras de desenhar no Chrome. Por isso as cartas da mão e da mesa ficam em camadas próprias (`will-change`), e a carta em voo também, só durante o voo. Meça o desempenho com a placa de vídeo ligada: o Chrome headless a desliga por padrão e esconde o problema.
+- Em telas largas (variante `wide`), a mão cresce com a altura da janela (`WIDE_HAND_HEIGHT`, em `CardsPlayer`), só até onde a mesa e as duas mãos do modo local ainda cabem.
+- Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima.
 - Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
+- Os sons saem da diferença entre duas `PlayerView` (`cuesBetween`, em `cues.ts`), não dos toques: assim a jogada do oponente também soa. Os atrasos acompanham as animações; mudou uma, reveja o outro. O navegador bloqueia o áudio até o primeiro toque, e o que não pôde tocar é descartado. Gravações CC0 do Kenney em `sound/files/`.
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.
 
 ## Modo local
@@ -134,7 +139,7 @@ pnpm --filter @cardgame/shared test         # um pacote só
 | Carta especial | `specialCards.ts`, `gameEngine.ts` (`applySpecial`), `specialLabels.ts`, `SpecialSymbol.tsx`, `SpecialCardFace.tsx` |
 | Condição de vitória | `winCondition.ts` |
 | Tamanho da mão, pedras, cartas por lado | constantes em `deck.ts`, `mode.ts` e `createStones.ts` |
-| Nova cor de carta | `card.ts`, `deck.ts`, `colorVariants` e `COLOR_NAMES` em `CardFace.tsx`, símbolo em `CardSymbol.tsx` |
+| Nova cor de carta | `card.ts`, `deck.ts`, `colorVariants`, `COLOR_NAMES` e `FOILS` em `CardFace.tsx`, símbolo em `CardSymbol.tsx`, gravura em `assets/foil/` e `index.css` |
 | Nova mensagem do cliente | `protocol.ts` (tipo e parser), `gameEngine.ts`, `index.ts` do worker, `GameActions` em `useTurn.ts`, `useServerGame.ts`, `BoardContext` |
 | Novo erro | `GameErrorCode`, `ERROR_LABELS` |
 
