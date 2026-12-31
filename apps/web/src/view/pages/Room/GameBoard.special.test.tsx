@@ -145,7 +145,7 @@ describe('reading special cards', () => {
     ['after the end', {}, { phase: 'finished' as const, winner: 'top' as const }],
   ])('works %s, without playing anything', (_, state, overrides) => {
     const { playSpecial } = setUp([red(1), special('ares')], state, overrides)
-    expect((screen.getAllByTestId('card')[0] as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByTestId('card')[0].getAttribute('aria-disabled')).toBe('true')
     tapHand(1)
     expect(effect()).not.toBeNull()
     expect(button(/escolher|na pedra|^usar$/i)).toBeNull()
@@ -182,7 +182,7 @@ describe('reading special cards', () => {
 describe('steps of the special turn', () => {
   it('offers both decks, once, with the hand locked', () => {
     const { drawCard } = setUp([red(1)], { step: 'draw' })
-    expect((screen.getByTestId('card') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByTestId('card').getAttribute('aria-disabled')).toBe('true')
     tap(/comprar carta especial/i)
     expect(drawCard.mock.calls).toEqual([['special']])
     expect(button(/comprar carta/i)).toBeNull()

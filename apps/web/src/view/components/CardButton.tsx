@@ -28,11 +28,14 @@ export const CardButton = memo(function CardButton({
       data-testid="card"
       data-side={side}
       type="button"
-      disabled={isDisabled}
+      // Not `disabled`: out of turn a card looks and leans as always, it just cannot be played.
+      aria-disabled={isDisabled}
       aria-pressed={isSelected}
       onPointerMove={tiltFoil}
       onPointerLeave={resetFoil}
-      onClick={(event) => onSelect(card, event.currentTarget)}
+      onClick={(event) => {
+        if (!isDisabled) onSelect(card, event.currentTarget)
+      }}
       className={twMerge(
         // Phones: as wide as the number of cards allows, see CardsPlayer.
         '[--w:var(--hand-card)] md:[--w:5rem] wide:[--w:var(--wide-hand-card)]',
@@ -40,13 +43,13 @@ export const CardButton = memo(function CardButton({
         // a card that ends halfway through a pixel.
         'block w-(--w) aspect-[7/10] h-[round(calc(var(--w)/0.7),2px)]',
         // No double-tap zoom, which would swallow quick taps on phones.
-        'rounded-md touch-manipulation disabled:cursor-not-allowed',
+        'rounded-md touch-manipulation aria-disabled:cursor-default',
         'foil-tilt',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400',
         // Cards lift towards the board, which is below the hand drawn on top.
         isSelected
           ? '-translate-y-3 data-[side=up]:translate-y-3'
-          : 'motion-safe:group-hover:enabled:-translate-y-1 motion-safe:group-hover:enabled:data-[side=up]:translate-y-1',
+          : 'motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:data-[side=up]:translate-y-1',
       )}
     >
       <AnyCardFace card={card} />
