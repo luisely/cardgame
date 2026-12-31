@@ -18,7 +18,7 @@ export function WaitingScreen({ roomId, mode }: { roomId: string; mode: GameMode
   }
 
   return (
-    <main className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-6">
+    <main className="min-h-dvh bg-zinc-800 text-white flex items-center justify-center p-6">
       <div className="w-full max-w-lg flex flex-col gap-4 text-center">
         <h1 className="text-2xl text-orange-500 font-semibold">Aguardando oponente…</h1>
         <p className="text-sm text-zinc-400">

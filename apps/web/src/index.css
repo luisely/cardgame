@@ -26,6 +26,33 @@
 }
 
 /* Single typeface for the whole app; individual components no longer set it. */
+/*
+  How much the cards of a side cover each other on phones, where they are stacked. A short
+  screen piles them closer, so the hand still fits; two open hands (local mode) ask for it
+  sooner. Four cards take the room of three. The row is the pile plus its combination.
+*/
+:root {
+  --pile-overlap: 12px;
+  --pile-overlap-of-four: 27px;
+  --pile-row: 172px;
+}
+
+@media (max-height: 599px) {
+  :root {
+    --pile-overlap: 24px;
+    --pile-overlap-of-four: 35px;
+    --pile-row: 148px;
+  }
+}
+
+@media (max-height: 699px) {
+  .two-hands {
+    --pile-overlap: 24px;
+    --pile-overlap-of-four: 35px;
+    --pile-row: 148px;
+  }
+}
+
 body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }

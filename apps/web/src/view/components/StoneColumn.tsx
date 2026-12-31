@@ -186,7 +186,7 @@ export function StoneColumn({
     <div
       // Tall rows on phones because each side stacks its 3 cards; short rows from md up
       // where they sit side by side, growing again as the board widens.
-      className="group/stone relative grid grid-cols-1 grid-rows-[172px_64px_172px] md:grid-rows-[86px_76px_86px] lg:grid-rows-[102px_76px_102px] xl:grid-rows-[128px_76px_128px] 2xl:grid-rows-[144px_76px_144px] min-[112.5rem]:grid-rows-[164px_76px_164px]"
+      className="group/stone relative grid grid-cols-1 grid-rows-[var(--pile-row)_64px_var(--pile-row)] md:grid-rows-[86px_76px_86px] lg:grid-rows-[102px_76px_102px] xl:grid-rows-[128px_76px_128px] 2xl:grid-rows-[144px_76px_144px] min-[112.5rem]:grid-rows-[164px_76px_164px]"
     >
       {renderSide('up')}
       <StoneMarker

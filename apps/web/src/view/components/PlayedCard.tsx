@@ -25,12 +25,12 @@ const PLAYED_CARD_SIZE =
 
 export const PLAYED_CARD_BOX =
   PLAYED_CARD_SIZE +
-  'not-first:-mt-3 md:not-first:mt-0 md:not-first:-ml-4 xl:not-first:-ml-5 2xl:not-first:-ml-6'
+  'not-first:-mt-(--pile-overlap) md:not-first:mt-0 md:not-first:-ml-4 xl:not-first:-ml-5 2xl:not-first:-ml-6'
 
 /** Same, for the four cards of a stone under symmetry: they take the room of three. */
 export const PLAYED_CARD_BOX_OF_FOUR =
   PLAYED_CARD_SIZE +
-  'not-first:-mt-[27px] md:not-first:mt-0 md:not-first:-ml-[26px] lg:not-first:-ml-[30px] xl:not-first:-ml-[38px] 2xl:not-first:-ml-11 min-[112.5rem]:not-first:-ml-12'
+  'not-first:-mt-(--pile-overlap-of-four) md:not-first:mt-0 md:not-first:-ml-[26px] lg:not-first:-ml-[30px] xl:not-first:-ml-[38px] 2xl:not-first:-ml-11 min-[112.5rem]:not-first:-ml-12'
 
 /** Below this a card did not leave the table: React is only rehearsing in development. */
 const MIN_STAY_MS = 100

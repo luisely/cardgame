@@ -39,7 +39,7 @@ export function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
+    <div className="min-h-dvh bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
       <main className="w-full max-w-md flex flex-col items-center gap-7 animate-contentShow">
         <GameLogo className="w-44 md:w-52 drop-shadow-2xl animate-slideDownAndFade" />
 
