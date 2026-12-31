@@ -83,6 +83,7 @@ export function useServerGame(room: string): ServerGame {
       claimStone: (stoneIndex) => send({ type: 'claimStone', stoneIndex }),
       playSpecial: (cardId, move) => send({ type: 'playSpecial', cardId, move }),
       drawCard: (deck) => send({ type: 'drawCard', deck }),
+      undoPlay: () => send({ type: 'undoPlay' }),
       returnCards: (cardIds) => send({ type: 'returnCards', cardIds }),
       pass: () => send({ type: 'pass' }),
     }

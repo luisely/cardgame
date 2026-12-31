@@ -51,7 +51,15 @@ type SpecialState = {
   sapphirePlayed: Record<Seat, boolean>
   passedBy: Seat | null
   lastSpecial: { seat: Seat; kind: SpecialKind } | null
+  /** The match before the card just played, while it can still be taken back. */
+  undo?: UndoState | null
 }
+
+/** Everything a play may change before a card is drawn. */
+type UndoState = { hand: AnyCard[]; stones: Stone[] } & Pick<
+  SpecialState,
+  'discard' | 'specialsPlayed' | 'sapphirePlayed' | 'passedBy' | 'lastSpecial'
+>
 
 export type EngineSnapshot = {
   phase: GamePhase
@@ -174,6 +182,7 @@ export class GameEngine {
     const card = this.hands[seat].filter(isNormal).find((c) => c.id === cardId)
     if (!card) return fail('card-not-in-hand')
 
+    if (this.special) this.rememberForUndo(seat, this.special)
     this.stones = reducer(this.stones, {
       type: 'ADD_CARD',
       payload: { stoneIndex, card, player: seat, isManual: this.special !== null },
@@ -236,6 +245,7 @@ export class GameEngine {
     if (card.special === 'sapphire' && special.sapphirePlayed[seat]) return fail('sapphire-used')
     if (!listSpecialMoves(card.special, context).some((legal) => isSameMove(legal, move))) return fail('invalid-target')
 
+    this.rememberForUndo(seat, special)
     this.takeFromHand(seat, [cardId])
     special.specialsPlayed = { ...special.specialsPlayed, [seat]: special.specialsPlayed[seat] + 1 }
     special.lastSpecial = { seat, kind: card.special }
@@ -267,6 +277,8 @@ export class GameEngine {
     if (card.special === 'hermes') {
       const draws = Math.min(HERMES_DRAWS, this.drawable(special))
       special.passedBy = null
+      // It draws right away, and a card that was seen cannot be unseen.
+      special.undo = null
       special.step = 'hermesDraw'
       special.pending = { draws, returns: draws - 1 }
       this.continueHermes(special)
@@ -290,6 +302,34 @@ export class GameEngine {
       })
     }
     this.drawAfterPlay()
+  }
+
+  /** Take back the card just played. Only until one is drawn, as nothing hidden was seen yet. */
+  undoPlay(playerId: string): ActionResult {
+    const refusal = this.refusal(playerId, 'draw')
+    if (refusal) return fail(refusal)
+    const special = this.special!
+    // A match saved in the middle of a draw, before plays could be taken back.
+    if (!special.undo) return fail('wrong-step')
+
+    const { hand, stones, ...rest } = special.undo
+    this.hands = { ...this.hands, [this.turn]: hand }
+    this.stones = stones
+    this.special = { ...special, ...rest, step: 'play', undo: null }
+    return OK
+  }
+
+  private rememberForUndo(seat: Seat, special: SpecialState) {
+    const { discard, specialsPlayed, sapphirePlayed, passedBy, lastSpecial } = special
+    special.undo = {
+      hand: this.hands[seat],
+      stones: this.stones,
+      discard,
+      specialsPlayed,
+      sapphirePlayed,
+      passedBy,
+      lastSpecial,
+    }
   }
 
   /** Draw from the chosen deck, to end the turn or as part of Hermes. */
@@ -382,14 +422,15 @@ export class GameEngine {
     return this.deck.length > 0 ? 'normal' : 'special'
   }
 
-  /** After a play: tops the hand up, asking which deck only when there are two. */
+  /**
+   * After a play: waits for a card to be drawn. Even with a single deck left, as this is also
+   * the moment to take the play back.
+   */
   private drawAfterPlay() {
     const special = this.special!
     special.passedBy = null
 
-    const only = this.onlyDeck(special)
-    if (only) this.draw(this.turn, only)
-    if (only || this.drawable(special) === 0) this.endTurn()
+    if (this.drawable(special) === 0) this.endTurn()
     else special.step = 'draw'
   }
 
@@ -409,6 +450,7 @@ export class GameEngine {
     const special = this.special!
     special.step = 'play'
     special.pending = { draws: 0, returns: 0 }
+    special.undo = null
     this.turn = other(this.turn)
     this.passWhileIdle()
   }
@@ -518,6 +560,8 @@ export class GameEngine {
         sapphirePlayed: special.sapphirePlayed,
         passedBy: special.passedBy,
         lastSpecial: special.lastSpecial,
+        // Only whether: the state itself holds the hand of whoever played.
+        canUndo: special.step === 'draw' && !!special.undo,
       },
     }
   }

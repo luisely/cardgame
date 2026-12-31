@@ -43,6 +43,13 @@ function playedSpecial(before: PlayerView, after: PlayerView): SpecialKind | nul
   return count(after) > count(before) ? (after.special?.lastSpecial?.kind ?? null) : null
 }
 
+/** Whether the card just played went back to the hand. Drawing one instead would shrink a deck. */
+const isUndo = (before: PlayerView, after: PlayerView) =>
+  !!before.special?.canUndo &&
+  after.special?.step === 'play' &&
+  after.turn === before.turn &&
+  cardsInDecks(after) === cardsInDecks(before)
+
 const isFresh = (view: PlayerView) =>
   !view.winner && cardsOnTable(view) === 0 && !view.special?.discard.length && view.stones.every((stone) => !stone.spells.length)
 
@@ -54,6 +61,9 @@ const isFresh = (view: PlayerView) =>
  */
 export function cuesBetween(before: PlayerView | null, after: PlayerView, isHotseat = false): Cue[] {
   const isMyTurn = !isHotseat && !after.winner && after.turn === after.mySeat
+
+  // Before the deal: taking back the very first card leaves the table as empty as a new one.
+  if (before && isUndo(before, after)) return [{ sound: 'draw', delay: 0 }]
 
   // The first cards of a match or of a rematch. Anything else seen first is a reload.
   if (isFresh(after) && (!before || !isFresh(before))) {

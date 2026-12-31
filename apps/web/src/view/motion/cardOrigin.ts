@@ -24,14 +24,17 @@ export function findOrigin(cardId: string, now = Date.now()): Box | null {
   return now - lastOrigin.at <= ORIGIN_TTL_MS ? lastOrigin.box : null
 }
 
+/** Whether this is the last card played from a hand on this screen, however long ago. */
+export const isLastPlayed = (cardId: string) => lastOrigin?.cardId === cardId
+
 let lastDeparture: Origin | null = null
 
-/** Remembers where a card on the table was when it left, for the gods that move cards. */
+/** Remembers where a card on the table was when it left, for the gods that move cards and for plays taken back. */
 export function rememberDeparture(cardId: string, box: Box, now = Date.now()) {
   lastDeparture = { cardId, box, at: now }
 }
 
-/** Where this card has just been lifted from, or null if it did not come from another stone. */
+/** Where this card has just been lifted from, or null if it was not on the table. */
 export function findDeparture(cardId: string, now = Date.now()): Box | null {
   if (lastDeparture?.cardId !== cardId) return null
   return now - lastDeparture.at <= ORIGIN_TTL_MS ? lastDeparture.box : null

@@ -17,6 +17,7 @@ function makeActions(overrides: Partial<GameActions> = {}): GameActions {
     claimStone: vi.fn(),
     playSpecial: vi.fn(),
     drawCard: vi.fn(),
+    undoPlay: vi.fn(),
     returnCards: vi.fn(),
     pass: vi.fn(),
     ...overrides,

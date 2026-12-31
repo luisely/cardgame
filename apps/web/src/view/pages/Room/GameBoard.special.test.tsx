@@ -32,6 +32,7 @@ function setUp(hand: AnyCard[], state: Partial<SpecialView> = {}, overrides: Par
     claimStone: vi.fn(),
     playSpecial: vi.fn(),
     drawCard: vi.fn(),
+    undoPlay: vi.fn(),
     returnCards: vi.fn(),
     pass: vi.fn(),
   } satisfies GameActions
@@ -56,6 +57,7 @@ function setUp(hand: AnyCard[], state: Partial<SpecialView> = {}, overrides: Par
       sapphirePlayed: { top: false, bottom: false },
       passedBy: null,
       lastSpecial: null,
+      canUndo: false,
       ...state,
     },
     ...overrides,
@@ -186,6 +188,19 @@ describe('steps of the special turn', () => {
     tap(/comprar carta especial/i)
     expect(drawCard.mock.calls).toEqual([['special']])
     expect(button(/comprar carta/i)).toBeNull()
+  })
+
+  it('takes the play back instead of drawing, once, and only while it can', () => {
+    const { undoPlay } = setUp([red(1)], { step: 'draw', canUndo: true })
+    tap(/voltar a carta/i)
+    expect(undoPlay).toHaveBeenCalledTimes(1)
+    expect(button(/voltar a carta|comprar carta/i)).toBeNull()
+    cleanup()
+    setUp([red(1)], { step: 'draw' })
+    expect(button(/voltar a carta/i)).toBeNull()
+    cleanup()
+    setUp([red(1)], { step: 'draw', canUndo: true }, { turn: 'top' })
+    expect(button(/voltar a carta/i)).toBeNull()
   })
 
   it('returns exactly the number of cards Hermes asks for', () => {

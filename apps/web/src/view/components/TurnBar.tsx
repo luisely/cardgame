@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { FaArrowLeft, FaXmark } from 'react-icons/fa6'
-import type { DeckKind, PlayerView } from '@shared/protocol'
-import { CardBack } from './CardBack'
+import type { PlayerView } from '@shared/protocol'
+import { DrawButtons } from './DrawButtons'
 import { EffectText } from './EffectText'
 import { HelpPanel } from './HelpPanel'
 import { SPECIAL_NAMES, SPECIAL_THEMES } from './specialLabels'
@@ -12,28 +12,6 @@ type TurnBarProps = {
   turn: Turn
   /** How to call the other player, as in "O oponente jogou Ares". */
   opponentName: string
-}
-
-const DECK_LABELS: Record<DeckKind, string> = { normal: 'Normal', special: 'Especial' }
-
-function DeckButton({ deck, count, onDraw }: { deck: DeckKind; count: number; onDraw: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onDraw}
-      disabled={count === 0}
-      aria-label={`Comprar carta ${DECK_LABELS[deck].toLowerCase()}`}
-      className="flex items-center gap-2 rounded-lg border border-emerald-500/60 bg-zinc-950/70 py-1 pl-1.5 pr-3 text-left touch-manipulation transition-colors enabled:hover:bg-emerald-900/60 disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-emerald-400"
-    >
-      <CardBack deck={deck} className="h-10 w-7 md:h-12 md:w-8.5" />
-      <span className="leading-tight">
-        <span className="block text-xs md:text-sm font-semibold">{DECK_LABELS[deck]}</span>
-        <span className="block text-[11px] md:text-xs text-zinc-400">
-          {count} {count === 1 ? 'carta' : 'cartas'}
-        </span>
-      </span>
-    </button>
-  )
 }
 
 function BarButton({ onClick, isPrimary, children }: { onClick: (() => void) | null; isPrimary?: boolean; children: ReactNode }) {
@@ -52,7 +30,7 @@ function BarButton({ onClick, isPrimary, children }: { onClick: (() => void) | n
 
 /**
  * The strip between the stones and the hand in the special mode: explains the selected card,
- * offers the decks to draw from and tells what the other player just did. Always there and
+ * offers the decks to draw from, or to take the play back, and tells what the other player just did. Always there and
  * always the same height, so nothing moves under the player's finger.
  */
 export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
@@ -149,12 +127,7 @@ export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
 
     if (view.winner) return null
     if (draw) {
-      return (
-        <div className="flex flex-1 items-center justify-center gap-2 md:gap-4">
-          <DeckButton deck="normal" count={view.deckCount} onDraw={() => draw('normal')} />
-          <DeckButton deck="special" count={special.deckCount} onDraw={() => draw('special')} />
-        </div>
-      )
+      return <DrawButtons counts={{ normal: view.deckCount, special: special.deckCount }} onDraw={draw} onUndo={turn.undo} />
     }
 
     const passButton = turn.pass && <BarButton onClick={turn.pass}>Passar</BarButton>

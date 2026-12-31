@@ -156,6 +156,10 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
               {SPECIAL_DECK.length} cartas especiais. Depois de jogar, você escolhe de qual comprar.
             </li>
             <li>
+              Mudou de ideia? Antes de comprar, você pode <b className="text-white">voltar a carta</b> para a mão e jogar
+              outra. Só Hermes não volta, porque já compra cartas.
+            </li>
+            <li>
               Você só pode estar <b className="text-white">uma carta especial à frente</b> do oponente.
             </li>
             <li>

@@ -5,7 +5,7 @@ import { isSpecial } from '@shared/specialCards'
 import type { BoardSide } from '../../../../components/PlayedCard'
 import { CardButton } from '../../../../components/CardButton'
 import { anchorBox } from '../../../../motion/anchors'
-import { offsetBetween } from '../../../../motion/cardOrigin'
+import { findDeparture, isLastPlayed, offsetBetween } from '../../../../motion/cardOrigin'
 import type { Turn } from '../../../../components/useTurn'
 import { useCardFlight } from '../../../../motion/useCardFlight'
 
@@ -18,9 +18,19 @@ type HandCardProps = {
   onSelect: (card: AnyCard, element: HTMLElement) => void
 }
 
-/** A card in the hand, which flies out of the deck when it is dealt or drawn. */
+/** A card in the hand, which flies out of the deck when it is dealt or drawn, or back from its stone. */
 function HandCard({ card, index, ...button }: HandCardProps) {
   const { slotRef, cardRef } = useCardFlight((target) => {
+    const stone = findDeparture(card.id)
+    if (stone) {
+      return {
+        from: { ...offsetBetween(stone, target), rotate: 0 },
+        transition: { type: 'spring', stiffness: 260, damping: 27 },
+      }
+    }
+    // A spell or a god taken back: no card lay on the table, and it does not come from the deck.
+    if (isLastPlayed(card.id)) return null
+
     const deck = anchorBox(isSpecial(card) ? 'specialDeck' : 'deck')
     if (!deck) return null
     return {

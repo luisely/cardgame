@@ -91,9 +91,12 @@ describe('drawing', () => {
     expect(engine.viewFor('bottom')).toMatchObject({ opponentHandCount: 7, special: { opponentSpecialCount: 1 } })
   })
 
-  it('draws by itself when only one deck is left, and skips it when none is', () => {
+  it('still waits when only one deck is left, and skips it when none is', () => {
     const oneDeck = setUp({ special: { deck: [] } })
     oneDeck.placeCard(ID.top, 0, '1red')
+    expect(oneDeck.viewFor('top')).toMatchObject({ turn: 'top', special: { step: 'draw', canUndo: true } })
+    expect(oneDeck.drawCard(ID.top, 'special')).toEqual({ ok: false, error: 'deck-empty' })
+    oneDeck.drawCard(ID.top, 'normal')
     expect(oneDeck.viewFor('top')).toMatchObject({ turn: 'bottom', deckCount: 39 })
 
     const noDeck = setUp({ deck: [], special: { deck: [] } })
@@ -170,6 +173,54 @@ describe('playing special cards', () => {
     engine.playSpecial(ID.top, 'loki', { stoneIndex: 0, cardId: '9red', toStoneIndex: 0 })
     const [stone] = engine.viewFor('top').stones
     expect([ids(stone.top.cards), ids(stone.bottom.cards)]).toEqual([['9red'], ['8red']])
+  })
+})
+
+describe('taking a play back', () => {
+  const stones = onStone(1, 'bottom', '8blue 9blue', onStone(0, 'top', '8red 9red'))
+  const lastSpecial = { seat: 'bottom', kind: 'pearl' } as const
+
+  it.each([
+    ['1red', { stoneIndex: 0 }],
+    ['sapphire-1', { stoneIndex: 0 }],
+    ['nullify', { stoneIndex: 0 }],
+    ['odin', { stoneIndex: 0, cardId: '9red', toStoneIndex: 2 }],
+    ['ares', { stoneIndex: 1, cardId: '9blue' }],
+    ['loki', { stoneIndex: 1, cardId: '9blue', toStoneIndex: 0 }],
+  ])('leaves the match as it was before %s', (id, move) => {
+    const engine = setUp({ top: `${id} 2red`, stones, special: { lastSpecial, passedBy: 'bottom', undo: null } })
+    const before = engine.snapshot()
+    const play = () =>
+      id === '1red' ? engine.placeCard(ID.top, move.stoneIndex, id) : engine.playSpecial(ID.top, id, move)
+    expect(play()).toEqual({ ok: true })
+    expect(engine.undoPlay(ID.bottom)).toEqual({ ok: false, error: 'not-your-turn' })
+
+    // The room may have slept in between.
+    engine.restore(JSON.parse(JSON.stringify(engine.snapshot())) as EngineSnapshot)
+    expect(engine.undoPlay(ID.top)).toEqual({ ok: true })
+    expect(engine.snapshot()).toEqual(before)
+    expect(play()).toEqual({ ok: true })
+  })
+
+  it('is over once a card was drawn', () => {
+    const engine = start()
+    expect(engine.undoPlay(ID.top)).toEqual({ ok: false, error: 'wrong-step' })
+    engine.placeCard(ID.top, 0, '1red')
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.undoPlay(ID.top)).toEqual({ ok: false, error: 'not-your-turn' })
+
+    const hermes = setUp({ top: 'hermes 1red' })
+    hermes.playSpecial(ID.top, 'hermes', {})
+    expect(hermes.viewFor('top').special!.canUndo).toBe(false)
+    expect(hermes.undoPlay(ID.top)).toEqual({ ok: false, error: 'wrong-step' })
+  })
+
+  it('keeps a stone claimed before the play', () => {
+    const engine = setUp({ stones: onStone(0, 'bottom', '1blue 3green 5blue', onStone(0, 'top', '7red 8red 9red')) })
+    expect(engine.claimStone(ID.top, 0)).toEqual({ ok: true })
+    engine.placeCard(ID.top, 1, '1red')
+    engine.undoPlay(ID.top)
+    expect(engine.viewFor('top').stones[0].winner).toBe('top')
   })
 })
 
@@ -294,6 +345,7 @@ describe('random matches', () => {
       return [
         ...(view.deckCount ? [() => engine.drawCard(me, 'normal')] : []),
         ...(state.deckCount ? [() => engine.drawCard(me, 'special')] : []),
+        ...(state.canUndo && Math.random() < 0.3 ? [() => engine.undoPlay(me)] : []),
       ]
     }
     const open = stones.flatMap((stone, index) => (isOpenFor(stone, seat) ? [index] : []))
