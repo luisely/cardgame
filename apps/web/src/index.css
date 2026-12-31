@@ -110,14 +110,9 @@ body {
     radial-gradient(ellipse 75% 60% at 50% 48%, #3d4246 0%, #2a2c2f 50%, transparent 100%);
 }
 
-/* A hand at the edge of the table: lit on its turn, in the shade otherwise. */
+/* A hand at the edge of the table, lit from behind on its turn. */
 .hand {
   position: relative;
-  transition: filter 400ms;
-}
-
-.hand:not([data-turn='true']) {
-  filter: brightness(0.75);
 }
 
 .hand::before {
@@ -249,6 +244,25 @@ body {
 /* Not animated, only switched, late enough for the card to settle first. */
 @property --depth {
   syntax: '<length> | none';
+  inherits: false;
+  initial-value: none;
+}
+
+/* How a leaning card is drawn, see .foil-face below. Registered so that they can wait. */
+@property --larger {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --shrink {
+  syntax: '*';
+  inherits: false;
+  initial-value: translate(2px, 2px);
+}
+
+@property --soften {
+  syntax: '*';
   inherits: false;
   initial-value: none;
 }
@@ -437,11 +451,29 @@ body {
 }
 
 @media (hover: hover) {
-  .foil-tilt:enabled:hover > .foil-face {
+  .foil-tilt:hover > .foil-face {
     box-shadow:
       0 0 0 1px var(--glow),
       0 0 16px 1px color-mix(in srgb, var(--glow) 65%, transparent),
       0 10px 18px rgb(0 0 0 / 0.5);
+  }
+}
+
+/*
+ * In the hand, what is printed on a card is sized by its button, not by its face: the face may
+ * be zoomed while it leans, and Safari applies that zoom twice to anything measured by it.
+ * Firefox is the opposite, and would not apply it at all to what is measured by the button.
+ */
+@supports not (-moz-appearance: none) {
+  .hand .foil-tilt {
+    container-type: inline-size;
+    padding: 2px;
+  }
+
+  .hand .foil-tilt > .foil-face {
+    container-type: normal;
+    height: 100%;
+    margin: 0;
   }
 }
 
@@ -478,14 +510,6 @@ body {
   to { --run: 360deg; }
 }
 
-/* A disabled button never hears the mouse leave, and would stay leaning. */
-.foil-tilt:disabled {
-  --foil-x: 32% !important;
-  --foil-y: 22% !important;
-  --tilt-x: 0deg !important;
-  --tilt-y: 0deg !important;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .foil-tilt {
     /* Flat at rest: any perspective, even of a card that does not lean, blurs it in Firefox. */
@@ -501,7 +525,7 @@ body {
       --depth 0s 0.7s allow-discrete;
   }
 
-  .foil-tilt:is(:enabled:hover, [aria-pressed='true']) {
+  .foil-tilt:is(:hover, [aria-pressed='true']) {
     --depth: 380px;
     transition-delay: 0s;
   }
@@ -517,28 +541,51 @@ body {
    *
    * The turn is too small to see. It is there so that the shrinking is three-dimensional:
    * Firefox cancels a flat one against the zoom, and blurs the engraving after all.
+   *
+   * Not on dense screens, which means phones: they have pixels enough to stay sharp as is.
    */
-  .hand .foil-tilt:is(:enabled:hover, [aria-pressed='true']) > .foil-face {
-    --larger: 1.5;
-    position: absolute;
-    top: 0;
-    left: 0;
-    zoom: var(--larger);
-    width: calc(100% * var(--larger) - 4px);
-    height: calc(100% * var(--larger) - 4px);
-    margin: calc(2px / var(--larger));
-    transform: perspective(99999px) rotateY(0.02deg) scale(calc(1 / var(--larger)));
-    transform-origin: 0 0;
-  }
+  @media (max-resolution: 1.99dppx) {
+    .hand .foil-tilt > .foil-face {
+      position: absolute;
+      top: 0;
+      left: 0;
+      zoom: var(--larger);
+      width: calc(100% * var(--larger) - 4px);
+      height: calc(100% * var(--larger) - 4px);
+      margin: 0;
+      filter: var(--soften);
+      transform: var(--shrink);
+      transform-origin: 0 0;
+      /*
+       * Switched, not animated, and back only once the card has settled, along with --depth.
+       * Any sooner and the engraving blinks as the mouse leaves.
+       *
+       * It is the variables that wait, never the properties: Firefox ends a transition of
+       * `transform` by itself, a frame or two before the zoom, and the card flashes huge.
+       */
+      transition:
+        box-shadow 0.2s ease-out,
+        --larger 0s 0.7s allow-discrete,
+        --shrink 0s 0.7s allow-discrete,
+        --soften 0s 0.7s allow-discrete;
+    }
 
-  /*
-   * Firefox does best with a larger drawing, softened by less than a pixel before it shrinks,
-   * so that no line falls between the pixels it keeps. Chrome softens after, which is worse.
-   */
-  @supports (-moz-appearance: none) {
-    .hand .foil-tilt:is(:enabled:hover, [aria-pressed='true']) > .foil-face {
-      --larger: 4;
-      filter: blur(0.3px);
+    .hand .foil-tilt:is(:hover, [aria-pressed='true']) > .foil-face {
+      --larger: 1.5;
+      --shrink: translate(calc(2px / 1.5), calc(2px / 1.5)) perspective(99999px) rotateY(0.02deg) scale(calc(1 / 1.5));
+      transition-delay: 0s;
+    }
+
+    /*
+     * Firefox does best with a larger drawing, softened by less than a pixel before it shrinks,
+     * so that no line falls between the pixels it keeps. Chrome softens after, which is worse.
+     */
+    @supports (-moz-appearance: none) {
+      .hand .foil-tilt:is(:hover, [aria-pressed='true']) > .foil-face {
+        --larger: 4;
+        --shrink: translate(0.5px, 0.5px) perspective(99999px) rotateY(0.02deg) scale(0.25);
+        --soften: blur(0.3px);
+      }
     }
   }
 

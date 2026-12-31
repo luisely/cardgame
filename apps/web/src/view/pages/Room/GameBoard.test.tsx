@@ -139,16 +139,23 @@ describe('GameBoard rematch button', () => {
 
 describe('GameBoard connection', () => {
   const hand = [{ id: '1red', cardValue: 1, color: 'red' as const }]
-  const handCard = () => screen.getByTestId('card') as HTMLButtonElement
+  const isLocked = () => screen.getByTestId('card').getAttribute('aria-disabled') === 'true'
 
   it('lets me play on my turn while online', () => {
     renderBoard(makeView({ myHand: hand }))
-    expect(handCard().disabled).toBe(false)
+    expect(isLocked()).toBe(false)
   })
 
   it('locks my hand while disconnected, even on my turn', () => {
     renderBoard(makeView({ myHand: hand }), vi.fn(), false)
-    expect(handCard().disabled).toBe(true)
+    expect(isLocked()).toBe(true)
+  })
+
+  it("does not pick a card on the opponent's turn", () => {
+    renderBoard(makeView({ myHand: hand, turn: 'top' }))
+    expect(isLocked()).toBe(true)
+    fireEvent.click(screen.getByTestId('card'))
+    expect(screen.getByTestId('card').getAttribute('aria-pressed')).toBe('false')
   })
 })
 
