@@ -1,14 +1,21 @@
 import type { Player } from './player'
 import { Stone } from './stone'
 
-/** Number of stones (battle lines) contested in a match. */
+/** Number of stones (battle lines) contested in a match, and in a long one. */
 export const STONE_COUNT = 7
+export const LONG_STONE_COUNT = 9
+
+/** Always odd, or a match could end in a draw. */
+export type StoneCount = typeof STONE_COUNT | typeof LONG_STONE_COUNT
+
+export const isStoneCount = (value: unknown): value is StoneCount =>
+  value === STONE_COUNT || value === LONG_STONE_COUNT
 
 /** Cards each player may commit to a single stone. */
 export const CARDS_PER_STONE_SIDE = 3
 
-export function createStones(): Stone[] {
-  return Array.from({ length: STONE_COUNT }, (_, index) => ({
+export function createStones(count: number = STONE_COUNT): Stone[] {
+  return Array.from({ length: count }, (_, index) => ({
     id: String(index + 1),
     totalCardsStone: 0,
     winner: null,

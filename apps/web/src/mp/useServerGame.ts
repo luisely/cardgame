@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type PartySocket from 'partysocket'
 import type { ClientMessage, GameErrorCode, PlayerView, ServerMessage } from '@shared/protocol'
 import type { GameActions } from '../view/components/useTurn'
-import { modeFromUrl } from './room'
+import { settingsFromUrl } from './room'
 import { createGameSocket } from './socket'
 import { getPlayerId } from './playerId'
 
@@ -35,7 +35,7 @@ export function useServerGame(room: string): ServerGame {
     const handleOpen = () => {
       setStatus('open')
       setError(null)
-      send({ type: 'join', playerId, mode: modeFromUrl() }) // (re)claim our seat on connect/reconnect
+      send({ type: 'join', playerId, ...settingsFromUrl() }) // (re)claim our seat on connect/reconnect
     }
     const handleClose = () => setStatus('closed')
     const handleError = () => setStatus('closed')

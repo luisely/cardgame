@@ -1,3 +1,4 @@
+import type { StoneCount } from '@shared/createStones'
 import type { ReactNode } from 'react'
 import type { GameErrorCode } from '@shared/protocol'
 import { ServerGameProvider, useGame } from '../../../mp/ServerGameContext'
@@ -68,7 +69,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   }
 
   if (view.phase === 'waiting') {
-    return <WaitingScreen roomId={roomId} mode={view.mode} />
+    return <WaitingScreen roomId={roomId} mode={view.mode} stoneCount={view.stones.length as StoneCount} />
   }
 
   const isOnline = status === 'open'

@@ -7,6 +7,8 @@
 @custom-variant roomy (@media (min-width: 80rem) and (min-height: 700px));
 /* Full HD monitors and up, where the hand grows with the window. */
 @custom-variant wide (@media (min-width: 100rem));
+/* Inside the table of a long match, whose columns are narrower. */
+@custom-variant nine (&:is(.nine *));
 
 /* Self-hosted so the first paint does not wait on a third-party stylesheet. Latin only. */
 @font-face {
@@ -244,6 +246,13 @@ body {
   initial-value: 0deg;
 }
 
+/* Not animated, only switched, late enough for the card to settle first. */
+@property --depth {
+  syntax: '<length> | none';
+  inherits: false;
+  initial-value: none;
+}
+
 @property --tilt-y {
   syntax: '<angle>';
   inherits: true;
@@ -436,6 +445,39 @@ body {
   }
 }
 
+/*
+ * The card picked: light runs around its frame, in its own colour. Part of the face, so that
+ * it leans and stays sharp with it.
+ */
+.hand .foil-tilt[aria-pressed='true'] > .foil-face {
+  box-shadow:
+    0 0 14px 1px color-mix(in srgb, var(--glow) 60%, transparent),
+    0 12px 20px rgb(0 0 0 / 0.55);
+}
+
+.hand .foil-tilt[aria-pressed='true'] > .foil-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: 3px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glow);
+  /* Leaves only the padding, which is the frame. */
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+@property --run {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes foil-run {
+  to { --run: 360deg; }
+}
+
 /* A disabled button never hears the mouse leave, and would stay leaning. */
 .foil-tilt:disabled {
   --foil-x: 32% !important;
@@ -446,7 +488,8 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .foil-tilt {
-    transform: perspective(380px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+    /* Flat at rest: any perspective, even of a card that does not lean, blurs it in Firefox. */
+    transform: perspective(var(--depth)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
     /* Settles past the rest position and back, as something with weight does. */
     transition:
       translate 0.15s ease-out,
@@ -454,7 +497,49 @@ body {
       --foil-x 0.6s ease-out,
       --foil-y 0.6s ease-out,
       --tilt-x 0.7s cubic-bezier(0.3, 2.2, 0.5, 1),
-      --tilt-y 0.7s cubic-bezier(0.3, 2.2, 0.5, 1);
+      --tilt-y 0.7s cubic-bezier(0.3, 2.2, 0.5, 1),
+      --depth 0s 0.7s allow-discrete;
+  }
+
+  .foil-tilt:is(:enabled:hover, [aria-pressed='true']) {
+    --depth: 380px;
+    transition-delay: 0s;
+  }
+
+  /*
+   * Under a perspective, browsers finish the drawing of the card first and distort it after,
+   * which blurs it. Drawn larger and shrunk along with the distortion, it stays sharp. Only
+   * for the card that leans, as it takes many more pixels. Out of the flow, or its height
+   * would stretch the button.
+   *
+   * How much larger was measured against an ideal drawing: any more, and the shrinking skips
+   * pixels, which leaves the fine lines of the engraving jagged.
+   *
+   * The turn is too small to see. It is there so that the shrinking is three-dimensional:
+   * Firefox cancels a flat one against the zoom, and blurs the engraving after all.
+   */
+  .hand .foil-tilt:is(:enabled:hover, [aria-pressed='true']) > .foil-face {
+    --larger: 1.5;
+    position: absolute;
+    top: 0;
+    left: 0;
+    zoom: var(--larger);
+    width: calc(100% * var(--larger) - 4px);
+    height: calc(100% * var(--larger) - 4px);
+    margin: calc(2px / var(--larger));
+    transform: perspective(99999px) rotateY(0.02deg) scale(calc(1 / var(--larger)));
+    transform-origin: 0 0;
+  }
+
+  /*
+   * Firefox does best with a larger drawing, softened by less than a pixel before it shrinks,
+   * so that no line falls between the pixels it keeps. Chrome softens after, which is worse.
+   */
+  @supports (-moz-appearance: none) {
+    .hand .foil-tilt:is(:enabled:hover, [aria-pressed='true']) > .foil-face {
+      --larger: 4;
+      filter: blur(0.3px);
+    }
   }
 
   /* Close behind the mouse while it is on the card. */
@@ -474,6 +559,15 @@ body {
   /* The card picked is the one in the light. It stands for the mouse on touch screens. */
   .hand [aria-pressed='true'] .foil-sheen {
     animation-duration: 3.5s;
+  }
+
+  /* Two beams, opposite each other. */
+  .hand .foil-tilt[aria-pressed='true'] > .foil-face::after {
+    background: conic-gradient(
+      from var(--run),
+      transparent 0 12%, var(--glow) 32%, #fff 42%, transparent 46% 62%, var(--glow) 82%, #fff 92%, transparent 96%
+    );
+    animation: foil-run 2.6s linear infinite;
   }
 
   .hand [aria-pressed='true'].foil-tilt {

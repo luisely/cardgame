@@ -1,6 +1,5 @@
 import { Server, routePartykitRequest, type Connection } from 'partyserver'
-import type { GameMode } from '@shared/mode'
-import { parseClientMessage, type ServerMessage, type Seat } from '@shared/protocol'
+import { parseClientMessage, type ClientMessage, type ServerMessage, type Seat } from '@shared/protocol'
 import { GameEngine, type ActionResult, type EngineSnapshot } from '@shared/gameEngine'
 
 export interface Env {
@@ -44,7 +43,7 @@ export class GameRoom extends Server<Env> {
 
     switch (msg.type) {
       case 'join':
-        this.handleJoin(connection, msg.playerId, msg.mode)
+        this.handleJoin(connection, msg)
         break
       case 'placeCard':
         this.handleAction(connection, (playerId) => this.engine.placeCard(playerId, msg.stoneIndex, msg.cardId))
@@ -103,8 +102,9 @@ export class GameRoom extends Server<Env> {
     }
   }
 
-  private handleJoin(connection: Connection, playerId: string, mode?: GameMode) {
-    const seat = this.engine.join(playerId, mode)
+  private handleJoin(connection: Connection, msg: Extract<ClientMessage, { type: 'join' }>) {
+    const { playerId, mode, stoneCount } = msg
+    const seat = this.engine.join(playerId, mode, stoneCount)
     if (!seat) {
       this.send(connection, { type: 'error', code: 'room-full' })
       return

@@ -1,8 +1,16 @@
+import { STONE_COUNT } from './createStones'
 import { Player } from './player'
 import { Stone } from './stone'
 
-/** Stones a player must claim anywhere on the board to win outright. */
-export const STONES_TO_WIN = 4
+/**
+ * Stones a player must claim anywhere on a board of this many to win outright: most of them.
+ * With an odd number of stones someone always gets there, so there are no draws.
+ */
+export function stonesToWin(stoneCount: number): number {
+  return Math.floor(stoneCount / 2) + 1
+}
+
+export const STONES_TO_WIN = stonesToWin(STONE_COUNT)
 
 /** Consecutive claimed stones that win immediately, regardless of the total. */
 export const ADJACENT_STONES_TO_WIN = 3
@@ -36,7 +44,7 @@ function hasAdjacentRun(stones: Stone[], player: Player): boolean {
  */
 export function findWinner(stones: Stone[]): Player | '' {
   for (const player of PLAYERS) {
-    if (claimedCount(stones, player) >= STONES_TO_WIN) return player
+    if (claimedCount(stones, player) >= stonesToWin(stones.length)) return player
     if (hasAdjacentRun(stones, player)) return player
   }
   return ''

@@ -13,3 +13,10 @@ export const COMBO_SHORT_LABELS: Record<ComboKey, string> = {
   ...COMBO_LABELS,
   runSameColor: 'Seq. cor',
 }
+
+/** For a phone with nine columns, about seven characters each. */
+export const COMBO_TINY_LABELS: Record<ComboKey, string> = {
+  ...COMBO_SHORT_LABELS,
+  run: 'Seq.',
+  sameColor: 'Cor',
+}

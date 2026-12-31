@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import type { StoneCount } from '@shared/createStones'
 import type { GameMode } from '@shared/mode'
-import { MODE_LABELS } from '../../components/modeLabels'
+import { LENGTH_LABELS, MODE_LABELS } from '../../components/modeLabels'
 import { roomUrl } from '../../../mp/room'
 
-export function WaitingScreen({ roomId, mode }: { roomId: string; mode: GameMode }) {
+type WaitingScreenProps = { roomId: string; mode: GameMode; stoneCount: StoneCount }
+
+export function WaitingScreen({ roomId, mode, stoneCount }: WaitingScreenProps) {
   const [copied, setCopied] = useState(false)
   const link = roomUrl(roomId)
 
@@ -23,6 +26,8 @@ export function WaitingScreen({ roomId, mode }: { roomId: string; mode: GameMode
         <h1 className="text-2xl text-orange-500 font-semibold">Aguardando oponente…</h1>
         <p className="text-sm text-zinc-400">
           Modo: <b className="text-emerald-400">{MODE_LABELS[mode]}</b>
+          <br />
+          Partida: <b className="text-emerald-400">{LENGTH_LABELS[stoneCount]}</b>
         </p>
         <p className="text-zinc-300">Compartilhe este link para o seu adversário entrar:</p>
         <div className="flex gap-2">

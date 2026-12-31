@@ -16,6 +16,8 @@ const RUNES = [
   'M3 15V1l6 3.5L3 8l6 7',
   'M9 1 3 8l6 7',
   'M1 2l10 12M11 2 1 14',
+  'M3 15V1l6 4-6 4',
+  'M2 1v14M10 1v14M2 6l8 4',
 ]
 
 /** Two silhouettes, alternated so the row does not look stamped. */
@@ -66,7 +68,7 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, spe
       {/* The hollow it leaves behind, which makes the shift readable at a glance. */}
       <span
         aria-hidden
-        className="absolute h-7 w-9 md:h-8 md:w-11 rounded-[50%] bg-black/30 shadow-[inset_0_2px_4px_rgb(0_0_0/0.6)]"
+        className="absolute h-7 w-9 nine:max-md:w-8 md:h-8 md:w-11 rounded-[50%] bg-black/30 shadow-[inset_0_2px_4px_rgb(0_0_0/0.6)]"
       />
 
       {/* Match point: the ring takes the colour of whoever is one stone away. */}
@@ -74,7 +76,7 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, spe
         <span
           aria-hidden
           data-for={decisiveFor}
-          className="absolute h-11 w-11 md:h-14 md:w-14 rounded-full border-2 border-zinc-200 bg-current/10 shadow-[0_0_12px_currentColor] motion-safe:animate-matchPoint data-[for=up]:border-amber-400 data-[for=up]:text-amber-400 data-[for=down]:border-emerald-400 data-[for=down]:text-emerald-400"
+          className="absolute h-11 w-11 nine:max-md:size-10 md:h-14 md:w-14 rounded-full border-2 border-zinc-200 bg-current/10 shadow-[0_0_12px_currentColor] motion-safe:animate-matchPoint data-[for=up]:border-amber-400 data-[for=up]:text-amber-400 data-[for=down]:border-emerald-400 data-[for=down]:text-emerald-400"
         />
       )}
 
@@ -90,7 +92,7 @@ export function StoneMarker({ stoneId, claimedBy, ownerLabel, isDecisiveFor, spe
         }}
         // After the deciding card has landed and its combination has been shown.
         transition={{ duration: 0.5, ease: 'easeInOut', delay: claimedBy ? delay : 0 }}
-        className="relative h-10 md:h-12"
+        className="relative h-10 nine:max-md:h-9 md:h-12"
       >
         {/* Inside the box that moves, so it travels with the stone. */}
         {claimedBy && (

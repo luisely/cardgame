@@ -18,19 +18,23 @@ export type BoardSide = 'up' | 'down'
  * Phones stack the three cards, from md up they sit side by side. Either way they overlap,
  * leaving the corner with value and symbol visible: three cards minus two overlaps must fit
  * in (container - padding - gaps) / 7, at the *start* of each range, its tightest point.
+ * The `nine:` steps do the same for the columns of a long match.
  * The last step is 1800px, in rem because Tailwind cannot order px next to its own.
  */
 const PLAYED_CARD_SIZE =
-  'shrink-0 w-10 h-14 md:w-11 md:h-15 lg:w-14 lg:h-19 xl:w-18 xl:h-25 2xl:w-21 2xl:h-29 min-[112.5rem]:w-24 min-[112.5rem]:h-34 '
+  'shrink-0 w-10 h-14 md:w-11 md:h-15 lg:w-14 lg:h-19 xl:w-18 xl:h-25 2xl:w-21 2xl:h-29 min-[112.5rem]:w-24 min-[112.5rem]:h-34 ' +
+  'nine:max-md:w-[min(2.5rem,calc((100vw-2.5rem)/9))] '
 
 export const PLAYED_CARD_BOX =
   PLAYED_CARD_SIZE +
-  'not-first:-mt-(--pile-overlap) md:not-first:mt-0 md:not-first:-ml-4 xl:not-first:-ml-5 2xl:not-first:-ml-6'
+  'not-first:-mt-(--pile-overlap) md:not-first:mt-0 md:not-first:-ml-4 xl:not-first:-ml-5 2xl:not-first:-ml-6 ' +
+  'nine:md:not-first:-ml-[26px] nine:lg:not-first:-ml-[30px] nine:xl:not-first:-ml-10 nine:2xl:not-first:-ml-[46px] nine:min-[112.5rem]:not-first:-ml-[49px]'
 
 /** Same, for the four cards of a stone under symmetry: they take the room of three. */
 export const PLAYED_CARD_BOX_OF_FOUR =
   PLAYED_CARD_SIZE +
-  'not-first:-mt-(--pile-overlap-of-four) md:not-first:mt-0 md:not-first:-ml-[26px] lg:not-first:-ml-[30px] xl:not-first:-ml-[38px] 2xl:not-first:-ml-11 min-[112.5rem]:not-first:-ml-12'
+  'not-first:-mt-(--pile-overlap-of-four) md:not-first:mt-0 md:not-first:-ml-[26px] lg:not-first:-ml-[30px] xl:not-first:-ml-[38px] 2xl:not-first:-ml-11 min-[112.5rem]:not-first:-ml-12 ' +
+  'nine:md:not-first:-ml-8 nine:lg:not-first:-ml-[39px] nine:xl:not-first:-ml-[51px] nine:2xl:not-first:-ml-[59px] nine:min-[112.5rem]:not-first:-ml-[65px]'
 
 /** Below this a card did not leave the table: React is only rehearsing in development. */
 const MIN_STAY_MS = 100

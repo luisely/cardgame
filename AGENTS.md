@@ -1,16 +1,17 @@
 # Card Game: guia para agentes de IA
 
-Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por link, servidor autoritativo) e **local** (dois jogadores na mesma tela). Cada partida é **clássica** ou **com cartas especiais** (`GameMode`). Textos da interface online em português; código e comentários em inglês.
+Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por link, servidor autoritativo) e **local** (dois jogadores na mesma tela). Cada partida é **clássica** ou **com cartas especiais** (`GameMode`), **normal** (7 pedras) ou **longa** (9). Textos da interface online em português; código e comentários em inglês.
 
 ## Regras do jogo (clássico)
 
 - **Baralho:** 54 cartas únicas, 6 cores × valores de 1 a 9. O id é `valor+cor` (`"7red"`).
 - **Início:** 6 cartas para cada jogador; `top` sempre começa, inclusive na revanche.
-- **Turno:** jogar 1 carta da mão no seu lado de uma das 7 pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como desfazer.
+- **Turno:** jogar 1 carta da mão no seu lado de uma das pedras; o jogo compra 1 carta (se houver) e passa a vez. Não há como desfazer.
 - **Reivindicar:** antes de jogar a carta, quem completou um lado pode ficar com a pedra se nenhuma carta fora da mesa faz o oponente incompleto vencer (`canClaimStone`). A própria mão conta como "fora da mesa", para não revelá-la. Não gasta a vez, e a pedra fica fechada para os dois.
 - **Passar:** é automático, só para quem não tem onde jogar nem o que reivindicar (`turn.ts`).
 - **Pedra:** até 3 cartas por lado. Resolve sozinha quando os dois lados estão completos: vence quem tem mais pontos. **Empate: vence quem completou seu lado primeiro** (`firstToComplete`).
-- **Vitória:** 4 pedras quaisquer **ou** 3 pedras vizinhas. A partida termina na hora. Não existe empate: com as 7 pedras resolvidas, alguém tem pelo menos 4.
+- **Vitória:** a maioria das pedras (4 de 7, 5 de 9; `stonesToWin`) **ou** 3 vizinhas. A partida termina na hora. Não existe empate, porque a quantidade de pedras é sempre ímpar.
+- **Partida longa:** só muda a quantidade de pedras. Quem abre a sala escolhe (`?stones=9`); o convite não a leva, e a revanche a mantém.
 
 Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
 
@@ -31,7 +32,7 @@ Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mod
 - **Limite:** ninguém fica mais de uma especial à frente do oponente.
 - **Pedra cheia não se resolve sozinha:** quem está na frente reivindica na própria vez (no empate, quem completou primeiro).
 - **Prova da reivindicação:** só contam as cartas normais não vistas. Especial que ninguém jogou não impede; carta no descarte conta como vista.
-- **Passar** é permitido a quem não pode jogar carta normal, e automático para quem não tem ação nenhuma. Quem passa não compra. Dois passes seguidos encerram a partida: as pedras abertas são decididas da 1 à 7 (`settleDeadlock`).
+- **Passar** é permitido a quem não pode jogar carta normal, e automático para quem não tem ação nenhuma. Quem passa não compra. Dois passes seguidos encerram a partida: as pedras abertas são decididas em ordem (`settleDeadlock`).
 
 | Carta | Efeito |
 |---|---|
@@ -51,7 +52,7 @@ Cor e força dos diamantes são sempre as melhores possíveis, calculadas por `b
 Monorepo com pnpm workspaces e Turborepo.
 
 - `packages/shared`: regras puras, sem I/O, usadas pelos dois lados. **Fonte única das regras.**
-  - `deck.ts` (baralho, `HAND_SIZE`, `shuffle`), `createStones.ts` (`STONE_COUNT`, `CARDS_PER_STONE_SIDE`)
+  - `deck.ts` (baralho, `HAND_SIZE`, `shuffle`), `createStones.ts` (`STONE_COUNT`, `LONG_STONE_COUNT`, `CARDS_PER_STONE_SIDE`)
   - `checkScore.ts` (bônus e nome da combinação), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`, `findMatchPoints`)
   - `gameEngine.ts`: estado e validação de uma partida, puro e testável. Roda no servidor **e** no modo local
   - `mode.ts` (`GameMode`, tamanho da mão), `specialCards.ts` (cartas e `listSpecialMoves`, a única fonte de alvos válidos), `bestHand.ts` (melhor leitura de um lado, com diamantes ou incompleto)
@@ -103,9 +104,10 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - As cartas especiais da mão podem ser lidas a qualquer momento, também fora da vez; `useTurn` só oferece alvos na etapa `play` de quem joga.
 - `HelpPanel` explica a carta especial acima da mão; textos, palavra-chave (`EffectText`) e cores ficam em `specialLabels.ts`. No celular cabem o título e duas linhas.
 - A altura da página é sempre `dvh`, nunca `h-screen`: no Safari do iPhone, `100vh` ignora a barra do navegador, que cobre a mão. Em telas baixas as cartas de cada pilha ficam mais juntas (`--pile-*`, em `index.css`).
+- A mesa de 9 pedras tem colunas mais estreitas: a variante `nine` (em `index.css`) reúne os ajustes. Mudou o tamanho de uma carta da mesa, reveja as duas.
 - As gravuras são caras de desenhar no Chrome. Por isso as cartas da mão e da mesa ficam em camadas próprias (`will-change`), e a carta em voo também, só durante o voo. Meça o desempenho com a placa de vídeo ligada: o Chrome headless a desliga por padrão e esconde o problema.
 - Em telas largas (variante `wide`), a mão cresce com a altura da janela (`WIDE_HAND_HEIGHT`, em `CardsPlayer`), só até onde a mesa e as duas mãos do modo local ainda cabem.
-- Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima.
+- Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima. Na selecionada, uma luz corre pela moldura, na cor da carta (`--glow`). Para a gravura não embaçar no Firefox, a carta da mão mede pixels inteiros e pares, só tem perspectiva enquanto se inclina (`--depth`) e, inclinada, é desenhada maior e encolhida (`--larger`: 4 no Firefox, com leve suavização, e 1,5 nos outros; mais que isso serrilha os traços). Confira isso com uma captura da tela: a do navegador automatizado redesenha a página e esconde o problema.
 - Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - Os sons saem da diferença entre duas `PlayerView` (`cuesBetween`, em `cues.ts`), não dos toques: assim a jogada do oponente também soa. Os atrasos acompanham as animações; mudou uma, reveja o outro. O navegador bloqueia o áudio até o primeiro toque, e o que não pôde tocar é descartado. Gravações CC0 do Kenney em `sound/files/`.

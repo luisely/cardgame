@@ -1,4 +1,4 @@
-import type { GameMode } from '@shared/mode'
+import type { MatchSettings } from '../../../mp/room'
 import { MatchResult } from '../../components/MatchResult'
 import { winReasonText } from '../../components/winReasonText'
 import { BoardProvider } from './components/BoardContext'
@@ -14,7 +14,7 @@ function BoardOverlays() {
 
   return (
     <>
-      <RulesModal open={isRulesModalOpen} onClose={closeRulesModal} />
+      <RulesModal open={isRulesModalOpen} onClose={closeRulesModal} stoneCount={stones.length} />
       {/* Whoever wins is in front of this screen, so it always celebrates, in their colour. */}
       <MatchResult
         message={winner ? `${winner.toUpperCase()} WIN` : ''}
@@ -25,9 +25,9 @@ function BoardOverlays() {
   )
 }
 
-export function Board({ mode }: { mode: GameMode }) {
+export function Board(settings: MatchSettings) {
   return (
-    <BoardProvider mode={mode}>
+    <BoardProvider {...settings}>
       <BoardMotion>
         <Layout />
         <BoardOverlays />

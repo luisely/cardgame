@@ -5,7 +5,7 @@ import { reducer } from './stoneReducer'
 import { deck } from './deck'
 import type { Seat } from './protocol'
 import type { Stone } from './stone'
-import { STONE_COUNT } from './createStones'
+import { LONG_STONE_COUNT, STONE_COUNT } from './createStones'
 import { STONES_TO_WIN } from './winCondition'
 
 // Deterministic "shuffle" that keeps the deck in its natural order, so deals are predictable:
@@ -25,6 +25,34 @@ function seatedGame() {
 }
 
 const idOf = { top: P1, bottom: P2 }
+
+describe('GameEngine long matches', () => {
+  const longGame = () => {
+    const engine = new GameEngine(identity)
+    engine.join(P1, 'classic', LONG_STONE_COUNT)
+    engine.join(P2, 'classic', STONE_COUNT)
+    return engine
+  }
+
+  it('has the stones the first player asked for, whatever the second does', () => {
+    const { stones } = longGame().viewFor('bottom')
+    expect(stones.map(({ id }) => id)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+  })
+
+  it('takes a card on the last stone, which a normal match does not have', () => {
+    expect(longGame().placeCard(P1, LONG_STONE_COUNT - 1, '1red')).toEqual({ ok: true })
+    expect(seatedGame().placeCard(P1, LONG_STONE_COUNT - 1, '1red')).toEqual({ ok: false, error: 'invalid-stone' })
+  })
+
+  it('stays long after a rematch and after the server wakes up', () => {
+    const engine = new GameEngine(identity)
+    engine.restore({ ...longGame().snapshot(), phase: 'finished' })
+    engine.join(P1)
+    engine.join(P2)
+    expect(engine.rematch(P1)).toEqual({ ok: true })
+    expect(engine.viewFor('top').stones).toHaveLength(LONG_STONE_COUNT)
+  })
+})
 
 describe('GameEngine seats & deal', () => {
   it('waits for a second player before dealing', () => {

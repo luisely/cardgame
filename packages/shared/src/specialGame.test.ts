@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { AnyCard } from './card'
 import { findClaimableStones } from './claimStone'
 import { deck, shuffle } from './deck'
+import { LONG_STONE_COUNT, STONE_COUNT } from './createStones'
 import { GameEngine, type EngineSnapshot } from './gameEngine'
 import type { Seat } from './protocol'
 import { isNormal, isSpecial, listSpecialMoves, SPECIAL_DECK, type SpecialCard } from './specialCards'
@@ -317,12 +318,18 @@ describe('random matches', () => {
     return [...specials, ...passes, ...claims]
   }
 
-  it.each(['classic', 'special'] as const)('always end, losing no card and leaking none (%s)', (mode) => {
+  it.each([
+    ['classic', STONE_COUNT],
+    ['special', STONE_COUNT],
+    ['classic', LONG_STONE_COUNT],
+    ['special', LONG_STONE_COUNT],
+  ] as const)('always end, losing no card and leaking none (%s, %i stones)', (mode, stoneCount) => {
     const all = [...ids(deck), ...(mode === 'special' ? ids(SPECIAL_DECK) : [])].sort()
     for (let match = 0; match < 60; match++) {
       const engine = new GameEngine()
-      engine.join(ID.top, mode)
+      engine.join(ID.top, mode, stoneCount)
       engine.join(ID.bottom)
+      expect(engine.viewFor('top').stones).toHaveLength(stoneCount)
 
       let turns = 0
       while (engine.phase === 'playing') {

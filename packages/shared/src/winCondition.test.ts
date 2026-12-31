@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { findMatchPoints, findWinner, findWinReason, STONES_TO_WIN, ADJACENT_STONES_TO_WIN } from './winCondition'
+import { findMatchPoints, findWinner, findWinReason, STONES_TO_WIN, ADJACENT_STONES_TO_WIN, stonesToWin } from './winCondition'
 import { createStones } from './createStones'
 import { Player } from './player'
 import { Stone } from './stone'
 
 /** Builds a board from a compact claim map, e.g. 'tt.b...' -> stones 1,2 to top, 4 to bottom. */
-function board(claims: string): Stone[] {
+function board(claims: string, stoneCount?: number): Stone[] {
   const owner: Record<string, Player | null> = { t: 'top', b: 'bottom', '.': null }
-  return createStones().map((stone, index) => ({
+  return createStones(stoneCount).map((stone, index) => ({
     ...stone,
     winner: claims[index] === undefined ? null : owner[claims[index]],
   }))
@@ -17,6 +17,22 @@ describe('win condition constants', () => {
   it('requires 4 stones outright or 3 adjacent', () => {
     expect(STONES_TO_WIN).toBe(4)
     expect(ADJACENT_STONES_TO_WIN).toBe(3)
+  })
+})
+
+describe('nine stones', () => {
+  const nine = (claims: string) => board(claims, 9)
+
+  it('asks for 5 stones, or the same 3 adjacent', () => {
+    expect(stonesToWin(9)).toBe(5)
+    expect(findWinner(nine('t.t.t.t..'))).toBe('')
+    expect(findWinner(nine('t.t.t.t.t'))).toBe('top')
+    expect(findWinner(nine('......bbb'))).toBe('bottom')
+  })
+
+  it('warns at 4 stones, not at 3', () => {
+    expect(findMatchPoints(nine('t.tb.b..t'), 'top')).toEqual([1])
+    expect(findMatchPoints(nine('t.t.t.t..'), 'top')).toEqual([1, 3, 5, 7, 8])
   })
 })
 

@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useMemo, useState } from 'react'
 import { GameEngine } from '@shared/gameEngine'
-import type { GameMode } from '@shared/mode'
 import type { Player } from '@shared/player'
 import type { PlayerView } from '@shared/protocol'
+import type { MatchSettings } from '../../../../../mp/room'
 import type { GameActions } from '../../../../components/useTurn'
 
 type Views = Record<Player, PlayerView>
@@ -21,9 +21,9 @@ interface BoardContextProps {
 export const BoardContext = createContext({} as BoardContextProps)
 
 /** The engine wants an id per player; with both at the same screen, the seat will do. */
-function createLocalGame(mode: GameMode) {
+function createLocalGame({ mode, stoneCount }: MatchSettings) {
   const engine = new GameEngine()
-  engine.join('top', mode)
+  engine.join('top', mode, stoneCount)
   engine.join('bottom')
   return engine
 }
@@ -31,8 +31,8 @@ function createLocalGame(mode: GameMode) {
 const viewsOf = (engine: GameEngine): Views => ({ top: engine.viewFor('top'), bottom: engine.viewFor('bottom') })
 
 /** Runs the same engine as the server, in the browser: the rules of a turn live only there. */
-export function BoardProvider({ mode, children }: { mode: GameMode; children: React.ReactNode }) {
-  const [engine] = useState(() => createLocalGame(mode))
+export function BoardProvider({ children, ...settings }: MatchSettings & { children: React.ReactNode }) {
+  const [engine] = useState(() => createLocalGame(settings))
   const [views, setViews] = useState(() => viewsOf(engine))
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false)
 

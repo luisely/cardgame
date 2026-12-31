@@ -64,7 +64,7 @@ function StoneSide({
     >
       {/*
         Stacked on phones, side by side from md up. A column then only needs the width of
-        a single card instead of three, which is what makes 7 stones fit on a 360px screen
+        a single card instead of three, which is what makes the stones fit on a 360px screen
         while letting the cards grow. Portrait has vertical room to spare, not horizontal.
         Fading the cards that lost, once the stone starts moving, leaves the winning ones as
         the only crisp hand. Their combination stays readable: it explains the result.
@@ -211,7 +211,7 @@ export function StoneColumn({
           <span className="sr-only">{`O adversário já pode reivindicar a pedra ${stone.id}`}</span>
           <span
             aria-hidden
-            className="flex items-center gap-1 rounded-full border border-emerald-400 bg-zinc-950/95 px-1.5 py-0.5 md:px-2 md:py-1 text-[10px] md:text-xs leading-none font-semibold tracking-tight whitespace-nowrap text-emerald-300 shadow-md shadow-black/50 group-data-[side=up]/threat:border-amber-400 group-data-[side=up]/threat:text-amber-300 animate-contentShow"
+            className="flex items-center gap-1 rounded-full border border-emerald-400 bg-zinc-950/95 px-1.5 nine:max-md:px-1 py-0.5 md:px-2 md:py-1 text-[10px] nine:max-md:text-[9px] md:text-xs leading-none font-semibold tracking-tight whitespace-nowrap text-emerald-300 shadow-md shadow-black/50 group-data-[side=up]/threat:border-amber-400 group-data-[side=up]/threat:text-amber-300 animate-contentShow"
           >
             <FaTriangleExclamation className="hidden md:block size-2.5 motion-safe:animate-pulse" />
             <span className="md:hidden">Risco</span>
@@ -229,7 +229,7 @@ export function StoneColumn({
           data-side={claimableBy}
           className="group/claim absolute inset-x-0 top-1/2 h-16 md:h-19 -translate-y-1/2 z-10 flex items-end data-[side=up]:items-start justify-center rounded-md touch-manipulation focus-visible:outline-2 focus-visible:outline-emerald-400"
         >
-          <span className="rounded-full px-1.5 py-1 md:px-2.5 text-[10px] md:text-xs leading-none font-semibold tracking-tight whitespace-nowrap text-zinc-950 bg-emerald-400 group-data-[side=up]/claim:bg-amber-400 shadow-md shadow-black/50 animate-contentShow transition-transform group-hover/claim:scale-110">
+          <span className="rounded-full px-1.5 nine:max-md:px-1 py-1 md:px-2.5 text-[10px] nine:max-md:text-[9px] md:text-xs leading-none font-semibold tracking-tight whitespace-nowrap text-zinc-950 bg-emerald-400 group-data-[side=up]/claim:bg-amber-400 shadow-md shadow-black/50 animate-contentShow transition-transform group-hover/claim:scale-110">
             <span className="md:hidden">Pegar</span>
             <span className="hidden md:inline">Reivindicar</span>
           </span>
