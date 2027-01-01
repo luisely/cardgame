@@ -128,6 +128,11 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
               Escolha uma <b className="text-white">carta da mão</b> e depois a <b className="text-white">pedra</b> onde
               quer jogá-la. Tocar na carta de novo cancela a escolha.
             </p>
+            {/* New players read the combinations as the only legal plays. */}
+            <p className="rounded-md border-l-4 border-emerald-500 bg-emerald-500/10 px-3 py-2 text-white/80">
+              <b className="text-emerald-300">Qualquer carta pode ir em qualquer pedra</b> com espaço do seu lado. Não é
+              obrigatório formar trinca, sequência ou outra combinação: elas só deixam o seu lado mais forte.
+            </p>
           </section>
 
           <section className="flex flex-col gap-2">
@@ -163,12 +168,18 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
                 >
                   <span className="w-5 shrink-0 text-center text-sm text-zinc-500">{index + 1}</span>
                   <ComboExample cards={combo.cards} />
-                  <span className="flex-1 min-w-0 text-sm md:text-base text-white/90">{COMBO_LABELS[combo.key]}</span>
+                  <span className="flex-1 min-w-0 text-sm md:text-base text-white/90">
+                    {COMBO_LABELS[combo.key]}
+                    {combo.key === 'sum' && (
+                      <span className="block text-xs text-zinc-400">Quaisquer cartas, sem combinação</span>
+                    )}
+                  </span>
                 </li>
               ))}
             </ol>
             <p className="text-xs text-zinc-500">
-              Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
+              Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado. Sem
+              combinação, o lado também vale: conta a soma das cartas.
             </p>
           </section>
 
