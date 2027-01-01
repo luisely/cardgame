@@ -119,7 +119,7 @@ describe('playing special cards', () => {
     expect(play({ top: 'pearl' }, 'pearl')).toEqual({ ok: false, error: 'invalid-target' })
     expect(play({ top: 'ares 1red' }, 'ares', { stoneIndex: 0, cardId: '9red' })).toMatchObject({ ok: false })
     expect(
-      play({ top: 'sapphire-2 1red', special: { sapphirePlayed: { top: true, bottom: false } } }, 'sapphire-2', at),
+      play({ top: 'sapphire-2 1red', stones: onStone(1, 'top', 'sapphire-1') }, 'sapphire-2', at),
     ).toEqual({ ok: false, error: 'sapphire-used' })
     expect(
       play({ top: 'pearl 1red', special: { specialsPlayed: { top: 2, bottom: 1 } } }, 'pearl', at),
@@ -134,6 +134,67 @@ describe('playing special cards', () => {
     expect(classic.playSpecial(ID.top, 'odin', {})).toEqual({ ok: false, error: 'card-not-in-hand' })
     expect(classic.pass(ID.top)).toEqual({ ok: false, error: 'cannot-pass' })
     expect(classic.drawCard(ID.top, 'normal')).toEqual({ ok: false, error: 'wrong-step' })
+  })
+
+  describe('a second sapphire', () => {
+    const AGAIN = { stoneIndex: 2 }
+    const onTable = { stones: onStone(0, 'top', 'sapphire-1') }
+
+    /** Top holds the other sapphire, and it is their turn again after this play. */
+    const after = (setup: Setup, play: (engine: GameEngine) => unknown, next: Seat) => {
+      const engine = setUp({ ...onTable, ...setup })
+      expect(play(engine)).toEqual({ ok: true })
+      engine.drawCard(ID[next === 'top' ? 'bottom' : 'top'], 'normal')
+      if (next === 'bottom') {
+        engine.placeCard(ID.bottom, 5, '1blue')
+        engine.drawCard(ID.bottom, 'normal')
+      }
+      expect(engine.viewFor('top').turn).toBe('top')
+      return engine
+    }
+    const even = { specialsPlayed: { top: 1, bottom: 2 } }
+
+    it('is free once Odin discards the first', () => {
+      const engine = after(
+        { top: 'odin sapphire-2 1red', special: even },
+        (match) => match.playSpecial(ID.top, 'odin', { stoneIndex: 0, cardId: 'sapphire-1' }),
+        'bottom',
+      )
+      expect(engine.viewFor('top').special!.sapphirePlayed.top).toBe(false)
+      expect(engine.playSpecial(ID.top, 'sapphire-2', AGAIN)).toEqual({ ok: true })
+    })
+
+    it('is free once Ares discards the first', () => {
+      const engine = after(
+        { top: 'sapphire-2 1red', bottom: 'ares 1blue', turn: 'bottom' },
+        (match) => match.playSpecial(ID.bottom, 'ares', { stoneIndex: 0, cardId: 'sapphire-1' }),
+        'top',
+      )
+      expect(engine.playSpecial(ID.top, 'sapphire-2', AGAIN)).toEqual({ ok: true })
+    })
+
+    it('is refused while Odin only moved the first', () => {
+      const engine = after(
+        { top: 'odin sapphire-2 1red', special: even },
+        (match) => match.playSpecial(ID.top, 'odin', { stoneIndex: 0, cardId: 'sapphire-1', toStoneIndex: 1 }),
+        'bottom',
+      )
+      expect(engine.playSpecial(ID.top, 'sapphire-2', AGAIN)).toEqual({ ok: false, error: 'sapphire-used' })
+    })
+
+    it('is refused again when the discard is taken back', () => {
+      const engine = setUp({ top: 'odin sapphire-2 1red', special: even, ...onTable })
+      engine.playSpecial(ID.top, 'odin', { stoneIndex: 0, cardId: 'sapphire-1' })
+      engine.undoPlay(ID.top)
+      expect(engine.playSpecial(ID.top, 'sapphire-2', AGAIN)).toEqual({ ok: false, error: 'sapphire-used' })
+    })
+
+    it('is known to be refused even by who plays in the dark', () => {
+      const veil = { seat: 'top' as const, cards: ['sapphire-1'] }
+      const view = setUp({ top: 'sapphire-2 1red', special: { veil }, ...onTable }).viewFor('top')
+      expect(JSON.stringify(view.stones)).not.toContain('sapphire')
+      expect(view.special!.sapphirePlayed.top).toBe(true)
+    })
   })
 
   it('lays a sapphire on the stone and remembers it', () => {
@@ -442,7 +503,7 @@ describe('random matches', () => {
             stones,
             player: seat,
             specialsPlayed: state.specialsPlayed,
-            sapphirePlayed: state.sapphirePlayed,
+            hasSapphire: state.sapphirePlayed,
             drawable: view.deckCount + state.deckCount,
           }).map((move) => () => engine.playSpecial(me, card.id, move)),
         )

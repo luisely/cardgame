@@ -49,7 +49,8 @@ export type SpecialContext = {
   stones: Stone[]
   player: Player
   specialsPlayed: Record<Player, number>
-  sapphirePlayed: Record<Player, boolean>
+  /** Who has a sapphire on the table, and so cannot play another: see {@link findSapphires}. */
+  hasSapphire: Record<Player, boolean>
   /** Cards left in both decks together. */
   drawable: number
 }
@@ -62,13 +63,23 @@ export function isWithinSpecialLimit({ specialsPlayed, player }: SpecialContext)
 }
 
 /**
+ * Who has a sapphire on the table, claimed stones included. Each player may have one at a time,
+ * so losing it, to Ares or to their own Odin, makes room for the other.
+ */
+export function findSapphires(stones: Stone[]): Record<Player, boolean> {
+  const has = (player: Player) =>
+    stones.some((stone) => stone[player].cards.some((card) => isSpecial(card) && card.special === 'sapphire'))
+  return { top: has('top'), bottom: has('bottom') }
+}
+
+/**
  * Every legal way to play a special card now. The server accepts nothing else and the
  * interface lights up nothing else, so the two cannot disagree.
  */
 export function listSpecialMoves(kind: SpecialKind, context: SpecialContext): SpecialMove[] {
   if (!isWithinSpecialLimit(context)) return []
 
-  const { stones, player, sapphirePlayed, drawable } = context
+  const { stones, player, hasSapphire, drawable } = context
   const indexes = stones.map((_, index) => index)
   const unclaimed = indexes.filter((index) => !stones[index].winner)
   const openForMe = indexes.filter((index) => isOpenFor(stones[index], player))
@@ -77,7 +88,7 @@ export function listSpecialMoves(kind: SpecialKind, context: SpecialContext): Sp
 
   switch (kind) {
     case 'sapphire':
-      return sapphirePlayed[player] ? [] : openForMe.map((stoneIndex) => ({ stoneIndex }))
+      return hasSapphire[player] ? [] : openForMe.map((stoneIndex) => ({ stoneIndex }))
     case 'pearl':
     case 'topaz':
       return openForMe.map((stoneIndex) => ({ stoneIndex }))

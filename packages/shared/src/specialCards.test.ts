@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { canClaimStone } from './claimStone'
 import { createStones, isSideComplete } from './createStones'
 import type { Player } from './player'
-import { listSpecialMoves, SPECIAL_DECK, type SpecialContext, type SpecialKind, type SpellKind } from './specialCards'
+import { findSapphires, listSpecialMoves, SPECIAL_DECK, type SpecialContext, type SpecialKind, type SpellKind } from './specialCards'
 import type { Stone } from './stone'
 import { reducer } from './stoneReducer'
 import { normalCard, stoneCard } from './testCards'
@@ -26,7 +26,7 @@ const moves = (kind: SpecialKind, stones: Stone[], context: Partial<SpecialConte
     stones,
     player: 'top',
     specialsPlayed: { top: 0, bottom: 0 },
-    sapphirePlayed: { top: false, bottom: false },
+    hasSapphire: findSapphires(stones),
     drawable: 40,
     ...context,
   })
@@ -54,9 +54,15 @@ describe('listSpecialMoves', () => {
   })
 
   it('refuses a second sapphire to the same player only', () => {
-    const sapphirePlayed = { top: true, bottom: false }
-    expect(moves('sapphire', board(), { sapphirePlayed })).toEqual([])
-    expect(moves('sapphire', board(), { sapphirePlayed, player: 'bottom' })).not.toEqual([])
+    const stones = put(board(), 3, 'top', 'sapphire-1')
+    expect(moves('sapphire', stones)).toEqual([])
+    expect(moves('sapphire', stones, { player: 'bottom' })).not.toEqual([])
+  })
+
+  it('counts a sapphire on a claimed stone, and not one that left the table', () => {
+    const stones = put(board(), 3, 'top', 'sapphire-1')
+    expect(moves('sapphire', claim(stones, 3, 'top'))).toEqual([])
+    expect(moves('sapphire', remove(stones, 3, 'top', 'sapphire-1'))).not.toEqual([])
   })
 
   it('casts spells on any stone without an owner, once each', () => {

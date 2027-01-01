@@ -26,6 +26,10 @@ export type SpecialView = {
   opponentSpecialCount: number
   discard: AnyCard[]
   specialsPlayed: Record<Seat, number>
+  /**
+   * Who has a sapphire on the table now. Sent because under Nyx a player cannot find theirs. The
+   * name is from when one was the limit for a whole match: pages already open still read it.
+   */
   sapphirePlayed: Record<Seat, boolean>
   /** Who passed the turn just before this one. */
   passedBy: Seat | null
