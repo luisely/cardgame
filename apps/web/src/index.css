@@ -716,6 +716,124 @@ body {
     0 2px 4px rgb(0 0 0 / 0.45);
 }
 
+/* Backs of the cards, drawn to look the same upside down, as printed ones do. */
+.card-back {
+  background: url('./view/assets/back/normal.svg') center / 100% 100% no-repeat;
+}
+
+.card-back[data-deck='special'] {
+  background-image: url('./view/assets/back/special.svg');
+}
+
+/* The fan of cards on the home page. */
+.logo {
+  position: relative;
+  width: calc(var(--logo-card) * 4.1);
+  height: calc(var(--logo-card) * 1.75);
+}
+
+.logo::before {
+  content: '';
+  position: absolute;
+  inset: -25% 0;
+  background: radial-gradient(closest-side, rgb(239 68 68 / 0.35), rgb(16 185 129 / 0.12) 60%, transparent);
+}
+
+.rune-circle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  color: #6ee7b7;
+}
+
+.logo-card {
+  --reach: max(var(--place), -1 * var(--place));
+  /* The red ones far enough apart for their numbers, the backs tucked in behind. */
+  --step: calc(80% - var(--reach) * 7%);
+  position: absolute;
+  left: calc(50% - var(--logo-card) / 2);
+  top: 6%;
+  width: var(--logo-card);
+  aspect-ratio: 0.7;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.5);
+  transform: translate(calc(var(--place) * var(--step)), calc(var(--reach) * var(--reach) * 6%)) rotate(calc(var(--place) * 11deg));
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.logo:hover .logo-card {
+  transform: translate(calc(var(--place) * (var(--step) + 3%)), calc(var(--reach) * var(--reach) * 7% - 3%)) rotate(calc(var(--place) * 13deg));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-card {
+    animation: logo-open 0.9s 0.15s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .rune-circle {
+    animation: logo-turn 90s linear infinite;
+  }
+}
+
+@keyframes logo-open {
+  from {
+    transform: translateY(12%) scale(0.9);
+  }
+}
+
+@keyframes logo-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Forged letters: lit from above, with the hard edge of a reflection halfway down. */
+.logo-title {
+  background: linear-gradient(to bottom, #fff1c9 12%, #fdba4d 38%, #f97316 54%, #c2410c 58%, #fb923c 88%);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 4px 10px rgb(249 115 22 / 0.35));
+}
+
+/* The same, cut from the emerald on the back of the cards: for the banners. */
+.logo-title-emerald {
+  background-image: linear-gradient(to bottom, #ecfdf5 12%, #6ee7b7 40%, #10b981 54%, #059669 58%, #6ee7b7 90%);
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 3px 8px rgb(16 185 129 / 0.45));
+}
+
+/* Nyx: night over one side of the table, darkest at its outer edge. Over the cards, and thin
+   enough to read them through. */
+.night {
+  position: absolute;
+  inset-inline: -0.25rem;
+  height: calc(50% - 1.75rem);
+  z-index: 5;
+  pointer-events: none;
+  border-radius: 0.75rem;
+  background:
+    radial-gradient(1.5px 1.5px at 7% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 21% 72%, #c7d2fe, transparent),
+    radial-gradient(2px 2px at 34% 18%, #e0e7ff, transparent),
+    radial-gradient(1px 1px at 48% 55%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 61% 24%, #c7d2fe, transparent),
+    radial-gradient(1px 1px at 73% 80%, #fff, transparent),
+    radial-gradient(2px 2px at 86% 38%, #e0e7ff, transparent),
+    radial-gradient(1px 1px at 95% 66%, #fff, transparent),
+    linear-gradient(to var(--night-to), rgb(49 46 129 / 0.5), rgb(30 27 75 / 0.25));
+  box-shadow: 0 0 24px rgb(99 102 241 / 0.3);
+}
+
+.night[data-side='up'] {
+  --night-to: bottom;
+  top: 0;
+}
+
+.night[data-side='down'] {
+  --night-to: top;
+  bottom: 0;
+}
+
 .btn-buy {
   @apply
   italic flex items-center gap-2
@@ -732,6 +850,66 @@ body {
   bg-green-600
   rounded-md md:text-xl text-xs
   transition-all ease-in-out hover:bg-green-700 focus:border-emerald-700 duration-300 hover:tracking-widest;
+}
+
+/*
+ * A modal rises into place and sinks back, quicker on the way out so that it never holds the
+ * player up. Radix keeps it mounted until the closing animation ends; `forwards` holds the last
+ * frame until then. Only opacity and transform move, and the centering uses `translate`, which
+ * is a separate property.
+ */
+.modal-overlay[data-state='open'] {
+  animation: modal-fade-in 280ms ease-out;
+}
+
+.modal-overlay[data-state='closed'] {
+  animation: modal-fade-out 200ms ease-in forwards;
+}
+
+.modal-panel[data-state='open'] {
+  animation: modal-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modal-panel[data-state='closed'] {
+  animation: modal-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Two fades rather than one reversed: an animation of the same name would not start again. */
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.94);
+  }
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+/* Only the fade is left for who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .modal-panel[data-state='open'] {
+    animation: modal-fade-in 200ms ease-out;
+  }
+
+  .modal-panel[data-state='closed'] {
+    animation: modal-fade-out 150ms ease-in forwards;
+  }
 }
 
 .fixed-center{

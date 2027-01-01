@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FaRegTrashCan } from 'react-icons/fa6'
 import type { AnyCard } from '@shared/card'
 import { PILE_BOX, PileCaption } from './DeckPile'
+import { DiscardList } from './DiscardList'
 import { Modal } from './Modal'
 import { AnyCardFace } from './SpecialCardFace'
 
@@ -36,14 +37,14 @@ export function DiscardPile({ cards }: { cards: AnyCard[] }) {
         <PileCaption>Descarte</PileCaption>
       </button>
 
-      <Modal open={isOpen} title="Descarte" onClose={() => setIsOpen(false)}>
-        <ul className="mt-5 flex flex-wrap justify-center gap-2">
-          {cards.toReversed().map((card) => (
-            <li key={card.id} className="h-20 w-14 md:h-28 md:w-20">
-              <AnyCardFace card={card} />
-            </li>
-          ))}
-        </ul>
+      <Modal
+        open={isOpen}
+        title="Descarte"
+        subtitle={cards.length === 1 ? '1 carta fora do jogo' : `${cards.length} cartas fora do jogo`}
+        symbols={['nyx', 'ares']}
+        onClose={() => setIsOpen(false)}
+      >
+        <DiscardList cards={cards} />
       </Modal>
     </>
   )

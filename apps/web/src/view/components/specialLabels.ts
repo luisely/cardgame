@@ -10,6 +10,7 @@ export const SPECIAL_NAMES: Record<SpecialKind, string> = {
   odin: 'Odin',
   ares: 'Ares',
   loki: 'Loki',
+  nyx: 'Nyx',
 }
 
 /** One sentence each: on a phone they get two short lines above the hand. */
@@ -23,6 +24,7 @@ export const SPECIAL_EFFECTS: Record<SpecialKind, string> = {
   odin: 'Mova uma carta sua para outra pedra, ou a descarte.',
   ares: 'Descarte uma carta do oponente.',
   loki: 'Traga uma carta normal do oponente para o seu lado.',
+  nyx: 'Vire as cartas do oponente por uma vez. Ele não reivindica.',
 }
 
 /** The part of each effect worth reading first. Always a piece of the sentence above. */
@@ -36,6 +38,7 @@ export const SPECIAL_KEYWORDS: Record<SpecialKind, string> = {
   odin: 'Mova uma carta sua',
   ares: 'Descarte uma carta',
   loki: 'Traga uma carta normal',
+  nyx: 'Vire as cartas',
 }
 
 type Theme = { category: string; accent: string; panel: string }
@@ -75,6 +78,7 @@ export const SPECIAL_THEMES: Record<SpecialKind, Theme> = {
   odin: GOD,
   ares: GOD,
   loki: GOD,
+  nyx: GOD,
 }
 
 export const SPECIAL_GROUPS: Array<{ title: string; description: string; kinds: SpecialKind[] }> = [
@@ -91,6 +95,6 @@ export const SPECIAL_GROUPS: Array<{ title: string; description: string; kinds: 
   {
     title: 'Deuses',
     description: 'Agem uma vez, só em pedras sem dono, e vão para o descarte.',
-    kinds: ['hermes', 'odin', 'ares', 'loki'],
+    kinds: ['hermes', 'odin', 'ares', 'loki', 'nyx'],
   },
 ]

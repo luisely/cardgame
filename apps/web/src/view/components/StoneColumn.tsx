@@ -4,6 +4,7 @@ import { FaTriangleExclamation } from 'react-icons/fa6'
 import { bestHand, type Hand } from '@shared/bestHand'
 import type { StoneCard } from '@shared/card'
 import { CARDS_PER_STONE_SIDE, sideSize } from '@shared/createStones'
+import { isFaceDown } from '@shared/faceDown'
 import type { GameMode } from '@shared/mode'
 import type { Player } from '@shared/player'
 import type { Stone } from '@shared/stone'
@@ -52,6 +53,13 @@ function StoneSide({
     }
   }, [])
 
+  // Read by the cards as they appear, before it is brought up to date: what comes after a card
+  // that was face down is the same card, turned.
+  const wasCovered = useRef(false)
+  useEffect(() => {
+    wasCovered.current = cards.some(isFaceDown)
+  }, [cards])
+
   return (
     <div
       data-stone-side={side}
@@ -94,6 +102,7 @@ function StoneSide({
               box={box}
               side={side}
               isBoardReady={isBoardReady}
+              wasCovered={wasCovered}
               isPicked={card.id === pickedId}
               onPick={pickable.has(card.id) ? () => onPick(card.id) : undefined}
             />
@@ -152,8 +161,9 @@ export function StoneColumn({
   const delay = settleDelay(stone.totalCardsStone, mode)
   const claimedBy = stone.winner ? (stone.winner === up ? 'up' : 'down') : null
 
+  // A side its player cannot see says nothing of what it holds.
   const handOf = (seat: Player) =>
-    stone[seat].cards.length >= size
+    stone[seat].cards.length >= size && !stone[seat].cards.some(isFaceDown)
       ? bestHand({ cards: stone[seat].cards, isSumOnly: stone.spells.includes('nullify') })
       : null
   const hands = { up: handOf(up), down: handOf(down) }

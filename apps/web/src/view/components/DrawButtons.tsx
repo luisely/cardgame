@@ -6,6 +6,10 @@ import { DIAMOND_PATH } from './GameLogo'
 
 type DrawButtonsProps = {
   counts: Record<DeckKind, number>
+  /** How many cards are still to be drawn: more than one only with Hermes. */
+  draws: number
+  /** Whether drawing ends the turn. Hermes still has cards to give back. */
+  isLastStep: boolean
   onDraw: (deck: DeckKind) => void
   /** Takes the card just played back; null when it can no longer be. */
   onUndo: (() => void) | null
@@ -56,15 +60,36 @@ function DeckButton({ deck, count, onDraw }: { deck: DeckKind; count: number; on
   )
 }
 
+/** Tells a newcomer what the buttons are for, without assuming they know there are two decks. */
+function guidance({ counts, draws, isLastStep, onUndo }: DrawButtonsProps) {
+  const cards = draws === 1 ? '1 carta' : `${draws} cartas`
+  const isChoice = counts.normal > 0 && counts.special > 0
+  const todo = isChoice ? `Escolha de qual baralho comprar ${cards}` : `Compre ${cards} do baralho que resta`
+  if (!isLastStep) return { todo, after: 'Uma por vez, de qualquer um. Depois você devolve cartas.' }
+  return { todo, after: `Comprar encerra a vez.${onUndo ? ' Mudou de ideia? Volte a carta.' : ''}` }
+}
+
 /** What follows a play in the special mode: a card from either deck or, before that, a change of mind. */
-export function DrawButtons({ counts, onDraw, onUndo }: DrawButtonsProps) {
+export function DrawButtons(props: DrawButtonsProps) {
+  const { counts, onDraw, onUndo } = props
+  const { todo, after } = guidance(props)
+
   return (
     <m.div
       initial={{ opacity: 0, y: 14, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-      className="flex flex-1 items-center justify-center gap-2 md:gap-3"
+      className="relative flex flex-1 items-center justify-center gap-2 md:gap-3"
     >
+      {/* Above the strip, whose height is fixed, and never in the way of a tap on the stones. */}
+      <p
+        role="status"
+        className="draw-guidance pointer-events-none absolute bottom-full left-1/2 tall:mb-1 w-max max-w-[calc(100vw-0.75rem)] -translate-x-1/2 rounded-lg bg-zinc-950/80 px-2.5 py-1 text-center text-[11px]/tight md:text-sm/tight font-semibold text-white"
+      >
+        {todo}
+        {/* Two open hands leave no room for it on shorter phones. */}
+        <span className="hidden [@media(min-height:780px)]:block md:tall:block md:mt-0.5 text-[10px]/tight md:text-xs/tight font-normal text-zinc-300">{after}</span>
+      </p>
       <DeckButton deck="normal" count={counts.normal} onDraw={() => onDraw('normal')} />
       <DeckButton deck="special" count={counts.special} onDraw={() => onDraw('special')} />
       {onUndo && (

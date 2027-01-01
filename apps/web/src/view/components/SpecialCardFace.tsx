@@ -19,6 +19,7 @@ export const SPECIAL_LOOKS: Record<SpecialKind, string> = {
   odin: GOD,
   ares: GOD,
   loki: GOD,
+  nyx: GOD,
 }
 
 /** Each category has its own foil, drawn in index.css. */

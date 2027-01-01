@@ -5,12 +5,14 @@ import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
 import { SPECIAL_HAND_SIZE } from '@shared/mode'
 import { SPECIAL_DECK } from '@shared/specialCards'
 import { ADJACENT_STONES_TO_WIN, stonesToWin } from '@shared/winCondition'
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
+import { CardBack } from './CardBack'
 import { CardFace } from './CardFace'
 import { EffectText } from './EffectText'
 import { SpecialCardFace } from './SpecialCardFace'
+import { SpecialSymbol } from './SpecialSymbol'
 import { SPECIAL_GROUPS, SPECIAL_NAMES, SPECIAL_THEMES } from './specialLabels'
-import { COMBO_LABELS } from './comboLabels'
+import { COMBO_LABELS, comboNames } from './comboLabels'
 import { Modal } from './Modal'
 
 type RulesModalProps = {
@@ -54,21 +56,62 @@ function AdjacencyExample({ stoneCount }: { stoneCount: number }) {
   )
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="text-xs font-semibold uppercase tracking-widest text-emerald-400">{children}</h3>
+/** A stone of the table with its carving, to stand for what is being fought over. */
+function StoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 2.5 16 2l5 5 1 8-3 5.5-7 1.5-7-1.5L2 14l1-8Z" fill="currentColor" fillOpacity="0.2" />
+      <path d="M10 6.5v11M10 11l4-3.5M10 14.5l4-3.5" />
+    </svg>
+  )
+}
+
+/** A hand of cards, the middle one raised. */
+function HandIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+      <rect x="3" y="7" width="8" height="12" rx="1.3" transform="rotate(-18 7 13)" fill="currentColor" fillOpacity="0.2" />
+      <rect x="13" y="7" width="8" height="12" rx="1.3" transform="rotate(18 17 13)" fill="currentColor" fillOpacity="0.2" />
+      <rect x="8" y="3.5" width="8" height="12" rx="1.3" fill="#064e3b" />
+      <path d="M12 7l2 2.5-2 2.5-2-2.5Z" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/** Opens a topic, with a symbol of the game set in a medallion. */
+function SectionTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <h3 className="flex items-center gap-2.5 text-base md:text-lg leading-tight font-bold text-emerald-300">
+      <span
+        aria-hidden
+        className="flex size-8 md:size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-emerald-700 to-emerald-950 text-emerald-200 ring-1 ring-inset ring-emerald-400/50 [&>svg]:w-4.5 md:[&>svg]:w-5"
+      >
+        {icon}
+      </span>
+      {children}
+      <span aria-hidden className="h-px min-w-4 flex-1 bg-linear-to-r from-emerald-500/60 to-transparent" />
+    </h3>
+  )
 }
 
 /** Presentational: shared by the local (hotseat) board, the online room and the home screen. */
 export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount = STONE_COUNT }: RulesModalProps) {
   return (
-    <Modal open={open} title="Como jogar" onClose={onClose} className="xl:max-w-5xl">
-      {/* One column by default; rules on the left and combinations on the right once there is
+    <Modal
+      open={open}
+      title="Como jogar"
+      subtitle="Regras e cartas"
+      symbols={['odin', 'hermes']}
+      onClose={onClose}
+      className="xl:max-w-5xl"
+    >
+      {/* One column by default; rules on the left, combinations and deck on the right once there is
           room. Two columns start at xl so the wider panel still clears the viewport edges.
           The rules are grouped so the stacked order is kept. */}
       <div className="mt-5 text-base tracking-normal flex flex-col gap-6 xl:grid xl:grid-cols-2 xl:gap-8 xl:items-start">
         <div className="flex flex-col gap-6">
           <section className="flex flex-col gap-3">
-            <SectionTitle>Objetivo</SectionTitle>
+            <SectionTitle icon={<StoneIcon />}>Objetivo</SectionTitle>
             <p className="text-white/80">
               Ganha quem conquistar <b className="text-white">{stonesToWin(stoneCount)} pedras</b>, ou{' '}
               <b className="text-white">{ADJACENT_STONES_TO_WIN} pedras vizinhas</b>.
@@ -80,7 +123,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
           </section>
 
           <section className="flex flex-col gap-2">
-            <SectionTitle>Na sua vez</SectionTitle>
+            <SectionTitle icon={<HandIcon />}>Na sua vez</SectionTitle>
             <p className="text-white/80">
               Escolha uma <b className="text-white">carta da mão</b> e depois a <b className="text-white">pedra</b> onde
               quer jogá-la. Tocar na carta de novo cancela a escolha.
@@ -88,7 +131,7 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
           </section>
 
           <section className="flex flex-col gap-2">
-            <SectionTitle>Como conquistar uma pedra</SectionTitle>
+            <SectionTitle icon={<SpecialSymbol kind="ares" />}>Como conquistar uma pedra</SectionTitle>
             <p className="text-white/80">
               Cada lado da pedra recebe até <b className="text-white">{CARDS_PER_STONE_SIDE} cartas</b>. Quando os dois
               lados estão completos, leva a pedra quem tem a melhor combinação.
@@ -107,9 +150,30 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
               reivindicar.
             </p>
           </section>
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
+            <SectionTitle icon={<SpecialSymbol kind="sapphire" />}>Combinações, da melhor para a pior</SectionTitle>
+            <ol className="flex flex-col gap-2">
+              {COMBO_EXAMPLES.map((combo, index) => (
+                <li
+                  key={combo.key}
+                  className="flex items-center gap-3 rounded-md border border-zinc-800 bg-zinc-950/40 p-2"
+                >
+                  <span className="w-5 shrink-0 text-center text-sm text-zinc-500">{index + 1}</span>
+                  <ComboExample cards={combo.cards} />
+                  <span className="flex-1 min-w-0 text-sm md:text-base text-white/90">{COMBO_LABELS[combo.key]}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="text-xs text-zinc-500">
+              Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
+            </p>
+          </section>
 
           <section className="flex flex-col gap-3">
-            <SectionTitle>O baralho</SectionTitle>
+            <SectionTitle icon={<CardBack className="h-5.5 w-4 md:h-6 md:w-4.25" />}>O baralho</SectionTitle>
             <dl className="grid grid-cols-2 gap-2">
               {factsOf(stoneCount).map((fact) => (
                 // Term before description keeps the list valid; column-reverse puts the
@@ -129,27 +193,8 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
           </section>
         </div>
 
-        <section className="flex flex-col gap-3">
-          <SectionTitle>Combinações, da melhor para a pior</SectionTitle>
-          <ol className="flex flex-col gap-2">
-            {COMBO_EXAMPLES.map((combo, index) => (
-              <li
-                key={combo.key}
-                className="flex items-center gap-3 rounded-md border border-zinc-800 bg-zinc-950/40 p-2"
-              >
-                <span className="w-5 shrink-0 text-center text-sm text-zinc-500">{index + 1}</span>
-                <ComboExample cards={combo.cards} />
-                <span className="flex-1 min-w-0 text-sm md:text-base text-white/90">{COMBO_LABELS[combo.key]}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-xs text-zinc-500">
-            Uma combinação melhor sempre vence, por mais altas que sejam as cartas do outro lado.
-          </p>
-        </section>
-
         <section className="flex flex-col gap-3 xl:col-span-2">
-          <SectionTitle>Modo com cartas especiais</SectionTitle>
+          <SectionTitle icon={<SpecialSymbol kind="nyx" />}>Modo com cartas especiais</SectionTitle>
           <ul className="list-disc pl-5 flex flex-col gap-1.5 text-white/80 marker:text-emerald-500">
             <li>
               São <b className="text-white">{SPECIAL_HAND_SIZE} cartas na mão</b> e um segundo baralho, com{' '}
@@ -165,6 +210,12 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
             <li>
               A pedra completa <b className="text-white">não se resolve sozinha</b>: quem está ganhando a reivindica no
               início da sua vez. Até lá, o outro lado ainda pode reagir.
+            </li>
+            <li>
+              Com a <b className="text-white">{SPECIAL_NAMES.symmetry}</b>, a combinação precisa usar as{' '}
+              {CARDS_PER_STONE_SIDE + 1} cartas do lado. A trinca vira{' '}
+              <b className="text-white">{comboNames('three', CARDS_PER_STONE_SIDE + 1).full.toLowerCase()}</b>, e a sequência
+              pede {CARDS_PER_STONE_SIDE + 1} números seguidos. A ordem de força não muda.
             </li>
             <li>
               Sem carta normal para jogar? Você pode <b className="text-white">passar a vez</b>. Se os dois passarem

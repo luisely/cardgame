@@ -12,12 +12,13 @@ type MatchPointNoticeProps = {
  * `relative` wrapper around the hand, and floats on its board side without taking space.
  *
  * Hidden on short screens, where it would cover the combinations; the header says it there.
+ * The lower one also steps aside for the text of `DrawButtons`, which takes the same place.
  */
 export function MatchPointNotice({ side, name }: MatchPointNoticeProps) {
   return (
     <div
       data-side={side}
-      className="absolute inset-x-0 z-10 flex justify-center pointer-events-none data-[side=up]:top-full data-[side=up]:pt-4 data-[side=down]:bottom-full data-[side=down]:pb-4 [@media(max-height:720px)]:hidden"
+      className="absolute inset-x-0 z-10 flex justify-center pointer-events-none data-[side=up]:top-full data-[side=up]:pt-4 data-[side=down]:bottom-full data-[side=down]:pb-4 [@media(max-height:720px)]:hidden [:has(.draw-guidance)>&]:data-[side=down]:hidden"
     >
       <m.p
         role="status"

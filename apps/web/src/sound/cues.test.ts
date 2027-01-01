@@ -109,6 +109,29 @@ describe('cuesBetween', () => {
     expect(names(start, played('odin', {}))).toEqual(['god'])
   })
 
+  it('plays Nyx as the night falls, and does not take cards turned for cards played', () => {
+    const engine = newMatch('special')
+    engine.placeCard('top', 0, engine.viewFor('top').myHand[0].id)
+    engine.drawCard('top', 'normal')
+    const { special, hands, ...rest } = engine.snapshot()
+    engine.restore({ ...rest, hands: { ...hands, bottom: [...hands.bottom, { id: 'nyx', special: 'nyx' }] }, special })
+    const before = { top: engine.viewFor('top'), bottom: engine.viewFor('bottom') }
+    engine.playSpecial('bottom', 'nyx', {})
+    const cast = engine.viewFor('top')
+    const mine = engine.viewFor('bottom')
+    expect(names(before.top, cast)).toEqual([])
+    expect(names(before.bottom, mine)).toEqual(['place'])
+    engine.drawCard('bottom', 'normal')
+    expect(names(mine, engine.viewFor('bottom'))).toEqual(['draw', 'god'])
+    const dark = engine.viewFor('top')
+    expect(names(cast, dark)).toEqual(['draw', 'god', 'turn'])
+    engine.placeCard('top', 1, dark.myHand[0].id)
+    const placed = engine.viewFor('top')
+    expect(names(dark, placed)).toEqual(['place'])
+    engine.drawCard('top', 'normal')
+    expect(names(placed, engine.viewFor('top'))).toEqual(['draw'])
+  })
+
   it('tells a win from a defeat, and celebrates either on a shared screen', () => {
     const before = newMatch().viewFor('top')
     const won: PlayerView = { ...before, phase: 'finished', winner: 'top' }

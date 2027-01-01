@@ -63,6 +63,8 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
   const [answeredView, setAnsweredView] = useState<PlayerView | null>(null)
   const isActive = isMyTurn && !isLocked && answeredView !== view
   const isPlayStep = isActive && step === 'play'
+  /** Nyx turned my cards on the table face down for this turn. */
+  const isVeiled = special?.veiled === seat
 
   const selectable = useMemo(() => {
     const canPlace = isPlayStep && canPlaceCard(stones, seat)
@@ -156,25 +158,26 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     if (!selectedSpecial) return 'Escolha a pedra'
     if (moves.length === 0) return null
     if (isAiming) return selectedSpecial.special === 'odin' ? 'Escolha uma carta sua' : 'Escolha o alvo'
-    if (selectedSpecial.special === 'hermes') return 'Toque em usar'
+    if (selectedSpecial.special === 'hermes' || selectedSpecial.special === 'nyx') return 'Toque em usar'
     return destinations.some((move) => move !== untargeted) ? 'Escolha a pedra' : 'Confirme o descarte'
   }
 
   const claimable = useMemo(
-    () => (isPlayStep ? findClaimableStones(stones, seat, special?.discard) : []),
-    [isPlayStep, stones, seat, special?.discard],
+    () => (isPlayStep && !isVeiled ? findClaimableStones(stones, seat, special?.discard) : []),
+    [isPlayStep, isVeiled, stones, seat, special?.discard],
   )
 
   // What the opponent could claim if the turn passed now. No secret: it takes only face-up
-  // cards to tell. Kept through the whole turn, so it also shows what a play has changed.
+  // cards to tell, and none when mine are not. Kept through the whole turn, so it also shows what a play has changed.
   const threatened = useMemo(
-    () => (isMyTurn ? findClaimableStones(stones, otherPlayer(seat), special?.discard) : []),
-    [isMyTurn, stones, seat, special?.discard],
+    () => (isMyTurn && !isVeiled ? findClaimableStones(stones, otherPlayer(seat), special?.discard) : []),
+    [isMyTurn, isVeiled, stones, seat, special?.discard],
   )
 
   return {
     seat,
     isMyTurn,
+    isVeiled,
     step,
     prompt: prompt(),
     /** Cards of the hand that react to a tap now. */
@@ -193,7 +196,7 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     pickable,
     aimedId,
     pick,
-    /** Plays the card where it needs no stone: Hermes, or Odin discarding. */
+    /** Plays the card where it needs no stone: Hermes and Nyx, or Odin discarding. */
     playUntargeted: untargeted ? () => playSpecial(untargeted) : null,
     claimable,
     threatened,

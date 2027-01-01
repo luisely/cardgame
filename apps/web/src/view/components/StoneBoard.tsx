@@ -1,3 +1,5 @@
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
 import { STONE_COUNT } from '@shared/createStones'
 import type { GameMode } from '@shared/mode'
 import type { Player } from '@shared/player'
@@ -15,15 +17,17 @@ type StoneBoardProps = {
   /** How to call the owner of a stone. */
   ownerNames: Record<Player, string>
   turn: Turn
+  /** Whose cards Nyx has turned face down, if anyone's. */
+  veiled?: Player | null
 }
 
 /** The row of stones, shared by both boards. */
-export function StoneBoard({ stones, mode, up, down, ownerNames, turn }: StoneBoardProps) {
+export function StoneBoard({ stones, mode, up, down, ownerNames, turn, veiled = null }: StoneBoardProps) {
   const matchPoints = { up: findMatchPoints(stones, up), down: findMatchPoints(stones, down) }
   const mySide: BoardSide = turn.seat === up ? 'up' : 'down'
 
   return (
-    <div className={`grid gap-x-1 ${stones.length > STONE_COUNT ? 'nine' : ''}`} style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}>
+    <div className={`relative grid gap-x-1 ${stones.length > STONE_COUNT ? 'nine' : ''}`} style={{ gridTemplateColumns: `repeat(${stones.length}, minmax(0, 1fr))` }}>
       {stones.map((stone, index) => {
         const target = turn.targetOf(index)
         return (
@@ -46,6 +50,21 @@ export function StoneBoard({ stones, mode, up, down, ownerNames, turn }: StoneBo
           />
         )
       })}
+      <AnimatePresence>
+        {veiled && (
+          // Seen by both: for the one who played Nyx the cards stay face up, only in the dark.
+          <m.div
+            key="night"
+            aria-hidden
+            data-side={veiled === up ? 'up' : 'down'}
+            className="night"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8 }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

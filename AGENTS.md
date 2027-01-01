@@ -27,7 +27,7 @@ Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
 
 Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mode=special`); o convite não o leva, e a revanche o mantém.
 
-- **Mão de 7** e um segundo baralho de 10 cartas (`SPECIAL_DECK`).
+- **Mão de 7** e um segundo baralho de 11 cartas (`SPECIAL_DECK`).
 - **Turno em etapas** (`TurnStep`): `play` → `draw` (escolher o baralho; pulada só se os dois estiverem vazios) → vez do outro. Hermes usa `hermesDraw` e `hermesReturn` no lugar de `draw`.
 - **Voltar a jogada** (`undoPlay`): na etapa `draw`, antes de comprar, a carta volta para a mão e tudo fica como antes dela. Reivindicação não volta, nem Hermes, que já compra. No clássico não há, porque a compra é automática.
 - **Limite:** ninguém fica mais de uma especial à frente do oponente.
@@ -45,6 +45,7 @@ Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mod
 | Odin | Move uma carta sua para outra pedra, ou a descarta |
 | Ares | Descarta uma carta do oponente |
 | Loki | Traz uma carta normal do oponente para o seu lado |
+| Nyx | Na próxima vez do oponente, as cartas dele em pedras sem dono ficam viradas para ele, que também não reivindica. Ele só fica sabendo quando a vez chega: até lá, `viewFor` esconde o aviso e a carta no descarte |
 
 Cor e força dos diamantes são sempre as melhores possíveis, calculadas por `bestHand`; o jogador não escolhe.
 
@@ -57,6 +58,7 @@ Monorepo com pnpm workspaces e Turborepo.
   - `checkScore.ts` (bônus e nome da combinação), `stoneReducer.ts` (joga a carta e resolve a pedra), `winCondition.ts` (`findWinner`, `findMatchPoints`)
   - `gameEngine.ts`: estado e validação de uma partida, puro e testável. Roda no servidor **e** no modo local
   - `mode.ts` (`GameMode`, tamanho da mão), `specialCards.ts` (cartas e `listSpecialMoves`, a única fonte de alvos válidos), `bestHand.ts` (melhor leitura de um lado, com diamantes ou incompleto)
+  - `faceDown.ts` (cartas que Nyx esconde do próprio dono)
   - `claimStone.ts` (quando uma pedra pode ser reivindicada), `turn.ts` (onde se pode jogar e de quem é a próxima vez)
   - `protocol.ts` (mensagens, `PlayerView`, `parseClientMessage`), `comboExamples.ts` (exemplos do modal de regras)
 - `apps/worker`: servidor no Cloudflare Workers, com Durable Objects via `partyserver`.
@@ -83,7 +85,7 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 
 ### Invariantes do servidor: não quebrar
 
-- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem dos baralhos, só contagens (no modo especial, também quantas cartas da mão são especiais). `special` é copiado campo a campo (`undo`, por exemplo, guarda a mão de quem jogou): não espalhe o estado interno.
+- **Informação oculta:** `viewFor` nunca expõe a mão do oponente nem a ordem dos baralhos, só contagens (no modo especial, também quantas cartas da mão são especiais). `special` é copiado campo a campo (`undo`, por exemplo, guarda a mão de quem jogou): não espalhe o estado interno. Sob Nyx (`veil`), o dono recebe cartas em branco no lugar das suas (`hideCards`), com pontos zerados: nada no cliente pode depender do valor delas sem checar `isFaceDown`. No modo local, a mesa é a visão de quem joga, e as cartas somem para os dois.
 - **`playerId` é a credencial do assento.** Não o coloque na `PlayerView`, na URL do socket nem em logs.
 - **O servidor não confia no cliente.** Mensagem nova passa por `parseClientMessage`, e a regra é checada no engine.
 - **Toda mudança de estado precisa de `persist()` antes do broadcast.** O objeto hiberna (`hibernate: true`) e perde a memória; `onStart` o reconstrói do snapshot. Campo novo no engine deve entrar em `snapshot()` e `restore()`, tolerando snapshots antigos sem ele.
@@ -103,12 +105,12 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - Ao resolver uma pedra, a ordem é: carta pousa, `ComboBadge` mostra a combinação, `StoneMarker` cresce, encosta nas cartas do vencedor e ganha uma aura. Os atrasos são coordenados (`settleDelay.ts`); mudou um, reveja os outros. Pedra reivindicada se move na hora.
 - `TurnCorner` reúne os baralhos, o descarte e o aviso da vez: faz parte do cabeçalho em telas pequenas e vira um painel no canto em telas grandes (variantes `tall` e `roomy`, em `index.css`).
 - As cartas especiais da mão podem ser lidas a qualquer momento, também fora da vez, e as normais têm a mesma aparência e o mesmo balanço de sempre: só não são selecionadas (`aria-disabled`, não `disabled`). `useTurn` só oferece alvos na etapa `play` de quem joga.
-- `HelpPanel` explica a carta especial acima da mão; textos, palavra-chave (`EffectText`) e cores ficam em `specialLabels.ts`. No celular cabem o título e duas linhas.
+- `HelpPanel` explica a carta especial acima da mão; textos, palavra-chave (`EffectText`) e cores ficam em `specialLabels.ts`. No celular cabem o título e duas linhas. Na hora de comprar, `DrawButtons` orienta quem é novo com um texto logo acima da faixa, que tem altura fixa; em telas baixas, só a primeira linha.
 - A altura da página é sempre `dvh`, nunca `h-screen`: no Safari do iPhone, `100vh` ignora a barra do navegador, que cobre a mão. Em telas baixas as cartas de cada pilha ficam mais juntas (`--pile-*`, em `index.css`).
 - A mesa de 9 pedras tem colunas mais estreitas: a variante `nine` (em `index.css`) reúne os ajustes. Mudou o tamanho de uma carta da mesa, reveja as duas.
 - As gravuras são caras de desenhar no Chrome. Por isso as cartas da mão e da mesa ficam em camadas próprias (`will-change`), e a carta em voo também, só durante o voo. Meça o desempenho com a placa de vídeo ligada: o Chrome headless a desliga por padrão e esconde o problema.
 - Em telas largas (variante `wide`), a mão cresce com a altura da janela (`WIDE_HAND_HEIGHT`, em `CardsPlayer`), só até onde a mesa e as duas mãos do modo local ainda cabem.
-- Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima. Na selecionada, uma luz corre pela moldura, na cor da carta (`--glow`). Para a gravura não embaçar no Firefox, a carta da mão mede pixels inteiros e pares, só tem perspectiva enquanto se inclina (`--depth`) e, inclinada, é desenhada maior e encolhida (`--larger`: 4 no Firefox, com leve suavização, e 1,5 nos outros; mais que isso serrilha os traços), menos em telas densas, como as de celular. A ampliação só é desfeita depois que a carta assenta, junto com `--depth`; antes disso, a gravura pisca quando o mouse sai. Cada navegador combina `zoom` e `cqw` de um jeito: mudou algo aí, confira os tamanhos no Chrome, no Firefox e no WebKit. Confira isso com uma captura da tela: a do navegador automatizado redesenha a página e esconde o problema.
+- Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. O verso (`CardBack`) é uma imagem SVG por baralho, em `src/view/assets/back/`, que esconde os traços finos quando desenhada muito pequena. O logo (`GameLogo`) é feito com as mesmas cartas. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima. Na selecionada, uma luz corre pela moldura, na cor da carta (`--glow`). Para a gravura não embaçar no Firefox, a carta da mão mede pixels inteiros e pares, só tem perspectiva enquanto se inclina (`--depth`) e, inclinada, é desenhada maior e encolhida (`--larger`: 4 no Firefox, com leve suavização, e 1,5 nos outros; mais que isso serrilha os traços), menos em telas densas, como as de celular. A ampliação só é desfeita depois que a carta assenta, junto com `--depth`; antes disso, a gravura pisca quando o mouse sai. Cada navegador combina `zoom` e `cqw` de um jeito: mudou algo aí, confira os tamanhos no Chrome, no Firefox e no WebKit. Confira isso com uma captura da tela: a do navegador automatizado redesenha a página e esconde o problema.
 - Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - Os sons saem da diferença entre duas `PlayerView` (`cuesBetween`, em `cues.ts`), não dos toques: assim a jogada do oponente também soa. Os atrasos acompanham as animações; mudou uma, reveja o outro. O navegador bloqueia o áudio até o primeiro toque, e o que não pôde tocar é descartado. Gravações CC0 do Kenney em `sound/files/`.

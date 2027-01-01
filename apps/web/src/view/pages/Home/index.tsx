@@ -4,7 +4,7 @@ import type { GameMode } from '@shared/mode'
 import { useState } from 'react'
 import { FaCircleQuestion } from 'react-icons/fa6'
 import { createRoomId, extractRoomId, goToLocal, goToRoom } from '../../../mp/room'
-import { GameLogo } from '../../components/GameLogo'
+import { DIAMOND_PATH, GameLogo } from '../../components/GameLogo'
 import { LENGTH_LABELS, MODE_LABELS } from '../../components/modeLabels'
 import { RulesModal } from '../../components/RulesModal'
 
@@ -76,12 +76,17 @@ export function Home() {
   return (
     <div className="min-h-dvh bg-zinc-800 text-white flex items-center justify-center p-4 md:p-6">
       <main className="w-full max-w-md flex flex-col items-center gap-7 animate-contentShow">
-        <GameLogo className="w-44 md:w-52 drop-shadow-2xl animate-slideDownAndFade" />
+        <GameLogo className="[--logo-card:min(4.75rem,21vw)] md:[--logo-card:5.75rem]" />
 
         <header className="text-center">
-          <h1 className="text-4xl md:text-5xl font-semibold tracking-wide text-orange-500 after:content-[''] after:block after:w-full after:h-1 after:my-3 after:bg-linear-to-r after:from-zinc-800 after:via-green-500 after:to-zinc-800">
-            Card Game
-          </h1>
+          <h1 className="logo-title text-5xl md:text-6xl font-bold tracking-wide">Card Game</h1>
+          <div aria-hidden className="my-3 flex items-center gap-2">
+            <span className="h-0.5 flex-1 bg-linear-to-r from-transparent to-emerald-500" />
+            <svg viewBox="0 0 24 24" className="size-4 fill-emerald-500 stroke-emerald-200 stroke-2">
+              <path d={DIAMOND_PATH} />
+            </svg>
+            <span className="h-0.5 flex-1 bg-linear-to-l from-transparent to-emerald-500" />
+          </div>
           <p className="text-sm md:text-base text-zinc-400">
             Conquiste <b className="text-emerald-400">{stonesToWin(stoneCount)} pedras</b> ou{' '}
             <b className="text-emerald-400">{ADJACENT_STONES_TO_WIN} vizinhas</b> para ganhar.
