@@ -15,7 +15,7 @@ export const SPECIAL_NAMES: Record<SpecialKind, string> = {
 
 /** One sentence each: on a phone they get two short lines above the hand. */
 export const SPECIAL_EFFECTS: Record<SpecialKind, string> = {
-  sapphire: 'Vale qualquer cor e força. Só uma por jogador.',
+  sapphire: 'Vale qualquer cor e força. Uma sua na mesa por vez.',
   pearl: 'Força 7, na cor que for melhor.',
   topaz: 'Força 1, 2 ou 3, na cor que for melhor.',
   nullify: 'Na pedra, passa a valer só a soma das cartas.',

@@ -37,7 +37,7 @@ Só o que muda em relação ao clássico. Quem abre a sala escolhe o modo (`?mod
 
 | Carta | Efeito |
 |---|---|
-| Safira (2) | Qualquer cor e força. Uma por jogador na partida, mesmo que seja descartada |
+| Safira (2) | Qualquer cor e força. Cada jogador só pode ter uma na mesa por vez (pedra conquistada conta); se a sua for descartada, por Odin ou Ares, pode jogar a outra |
 | Pearl / Topaz | Força 7 / força 1, 2 ou 3, em qualquer cor |
 | Anulação Mística | A pedra vale só pela soma |
 | Simetria Mística | A pedra pede 4 cartas de cada lado (`sideSize`) |

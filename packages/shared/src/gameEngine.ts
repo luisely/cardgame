@@ -7,6 +7,7 @@ import { canClaimStone, findClaimableStones, otherPlayer as other } from './clai
 import { createStones, isSideComplete, type StoneCount } from './createStones'
 import { hideCards, revealId } from './faceDown'
 import {
+  findSapphires,
   isDiamond,
   isNormal,
   isSameMove,
@@ -49,7 +50,6 @@ type SpecialState = {
   deck: SpecialCard[]
   discard: AnyCard[]
   specialsPlayed: Record<Seat, number>
-  sapphirePlayed: Record<Seat, boolean>
   passedBy: Seat | null
   lastSpecial: { seat: Seat; kind: SpecialKind } | null
   /**
@@ -64,7 +64,7 @@ type SpecialState = {
 /** Everything a play may change before a card is drawn. */
 type UndoState = { hand: AnyCard[]; stones: Stone[] } & Pick<
   SpecialState,
-  'discard' | 'specialsPlayed' | 'sapphirePlayed' | 'passedBy' | 'lastSpecial' | 'veil'
+  'discard' | 'specialsPlayed' | 'passedBy' | 'lastSpecial' | 'veil'
 >
 
 export type EngineSnapshot = {
@@ -160,7 +160,6 @@ export class GameEngine {
             deck: this.shuffle(SPECIAL_DECK),
             discard: [],
             specialsPlayed: { top: 0, bottom: 0 },
-            sapphirePlayed: { top: false, bottom: false },
             passedBy: null,
             lastSpecial: null,
             veil: null,
@@ -254,7 +253,7 @@ export class GameEngine {
 
     const context = this.contextFor(seat, special)
     if (!isWithinSpecialLimit(context)) return fail('special-limit')
-    if (card.special === 'sapphire' && special.sapphirePlayed[seat]) return fail('sapphire-used')
+    if (card.special === 'sapphire' && context.hasSapphire[seat]) return fail('sapphire-used')
     if (!listSpecialMoves(card.special, context).some((legal) => isSameMove(legal, target))) return fail('invalid-target')
 
     this.rememberForUndo(seat, special)
@@ -268,7 +267,6 @@ export class GameEngine {
   /** The move was checked against the legal ones, so its fields are the ones the card needs. */
   private applySpecial(seat: Seat, card: SpecialCard, move: SpecialMove, special: SpecialState) {
     if (isDiamond(card)) {
-      if (card.special === 'sapphire') special.sapphirePlayed = { ...special.sapphirePlayed, [seat]: true }
       this.stones = reducer(this.stones, {
         type: 'ADD_CARD',
         payload: { stoneIndex: move.stoneIndex!, card, player: seat, isManual: true },
@@ -339,13 +337,12 @@ export class GameEngine {
   }
 
   private rememberForUndo(seat: Seat, special: SpecialState) {
-    const { discard, specialsPlayed, sapphirePlayed, passedBy, lastSpecial, veil } = special
+    const { discard, specialsPlayed, passedBy, lastSpecial, veil } = special
     special.undo = {
       hand: this.hands[seat],
       stones: this.stones,
       discard,
       specialsPlayed,
-      sapphirePlayed,
       passedBy,
       lastSpecial,
       veil,
@@ -491,7 +488,7 @@ export class GameEngine {
       stones: this.stones,
       player: seat,
       specialsPlayed: special.specialsPlayed,
-      sapphirePlayed: special.sapphirePlayed,
+      hasSapphire: findSapphires(this.stones),
       drawable: this.drawable(special),
     }
   }
@@ -592,7 +589,7 @@ export class GameEngine {
         opponentSpecialCount: opponentHand.filter(isSpecial).length,
         discard: isUnaware ? special.discard.filter((card) => !isSpecial(card) || card.special !== 'nyx') : special.discard,
         specialsPlayed: special.specialsPlayed,
-        sapphirePlayed: special.sapphirePlayed,
+        sapphirePlayed: findSapphires(this.stones),
         passedBy: special.passedBy,
         lastSpecial: isUnaware ? null : special.lastSpecial,
         veiled: this.isVeiled(this.turn) ? this.turn : null,

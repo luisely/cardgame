@@ -21,7 +21,7 @@ const ERROR_LABELS: Record<GameErrorCode, string> = {
   'opponent-away': 'O oponente está desconectado',
   'wrong-step': 'Termine primeiro a jogada em andamento',
   'special-limit': 'Você já jogou uma especial a mais que o oponente',
-  'sapphire-used': 'Você já jogou uma Safira',
+  'sapphire-used': 'Você já tem uma Safira na mesa',
   'invalid-target': 'Esta carta não pode ser usada aí',
   'deck-empty': 'Este baralho acabou',
   'invalid-return': 'Escolha as cartas a devolver',

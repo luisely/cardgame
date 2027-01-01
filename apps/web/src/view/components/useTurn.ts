@@ -37,8 +37,8 @@ function blockedReason(card: SpecialCard, context: SpecialContext): BlockedReaso
   if (!isWithinSpecialLimit(context)) {
     return { full: 'Você já jogou uma especial a mais que o oponente', short: 'Limite atingido' }
   }
-  if (card.special === 'sapphire' && context.sapphirePlayed[context.player]) {
-    return { full: 'Você já jogou uma Safira', short: 'Já jogou uma' }
+  if (card.special === 'sapphire' && context.hasSapphire[context.player]) {
+    return { full: 'Você já tem uma Safira na mesa', short: 'Já há uma na mesa' }
   }
   return { full: 'Não há onde usar esta carta agora', short: 'Sem alvo agora' }
 }
@@ -78,7 +78,7 @@ export function useTurn(view: PlayerView, actions: GameActions, isLocked = false
     stones,
     player: seat,
     specialsPlayed: special.specialsPlayed,
-    sapphirePlayed: special.sapphirePlayed,
+    hasSapphire: special.sapphirePlayed,
     drawable: view.deckCount + special.deckCount,
   }
   const moves = isPlayStep && selectedSpecial && context ? listSpecialMoves(selectedSpecial.special, context) : []
