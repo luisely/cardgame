@@ -31,6 +31,11 @@ export type SpecialView = {
   passedBy: Seat | null
   /** Latest special card, until the other player acts. */
   lastSpecial: { seat: Seat; kind: SpecialKind } | null
+  /**
+   * Who plays this turn with their cards face down, because of Nyx, and cannot claim. Their own
+   * view has blank cards in place of those (see faceDown.ts); the other player sees them all.
+   */
+  veiled: Seat | null
   /** Whether the card just played can still go back to the hand. */
   canUndo: boolean
 }

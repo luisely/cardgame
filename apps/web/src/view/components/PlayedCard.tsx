@@ -4,7 +4,9 @@ import type { Card, StoneCard } from '@shared/card'
 import { anchorBox } from '../motion/anchors'
 import { findDeparture, findOrigin, offsetBetween, rememberDeparture } from '../motion/cardOrigin'
 import { useCardFlight } from '../motion/useCardFlight'
+import { isFaceDown } from '@shared/faceDown'
 import { isNormal } from '@shared/specialCards'
+import { CardBack } from './CardBack'
 import { COLOR_NAMES } from './CardFace'
 import { SPECIAL_NAMES } from './specialLabels'
 import { AnyCardFace } from './SpecialCardFace'
@@ -39,6 +41,11 @@ export const PLAYED_CARD_BOX_OF_FOUR =
 /** Below this a card did not leave the table: React is only rehearsing in development. */
 const MIN_STAY_MS = 100
 
+function labelOf(card: StoneCard): string {
+  if (isFaceDown(card)) return 'carta virada'
+  return isNormal(card) ? `${card.cardValue} ${COLOR_NAMES[card.color]}` : SPECIAL_NAMES[card.special]
+}
+
 type PlayedCardProps = {
   card: StoneCard
   /** What a diamond stands for, once its side is complete. */
@@ -53,6 +60,8 @@ type PlayedCardProps = {
   side: BoardSide
   /** False while the board itself is appearing: cards already in play must not fly in. */
   isBoardReady: RefObject<boolean>
+  /** Whether this side had cards face down until now: the new ones are those, turned. */
+  wasCovered: RefObject<boolean>
 }
 
 /** A card resting on a stone. It flies in from wherever it was played. */
@@ -65,6 +74,7 @@ export function PlayedCard({
   isPicked,
   side,
   isBoardReady,
+  wasCovered,
 }: PlayedCardProps) {
   const { slotRef, cardRef } = useCardFlight((target) => {
     if (!isBoardReady.current) return null
@@ -74,6 +84,13 @@ export function PlayedCard({
       return {
         from: { ...offsetBetween(origin, target), rotate: 0 },
         transition: { type: 'spring', stiffness: 260, damping: 27 },
+      }
+    }
+    if (isFaceDown(card) || wasCovered.current) {
+      return {
+        from: { x: 0, y: 0, scale: 1, rotate: 0, rotateY: 90 },
+        // The night sweeps the table from one end to the other.
+        transition: { duration: 0.35, ease: 'easeOut', delay: 0.15 + (target.left / window.innerWidth) * 0.5 },
       }
     }
     // Neither from a hand on this screen nor from another stone: it is the opponent's.
@@ -110,12 +127,19 @@ export function PlayedCard({
         data-picked={isPicked}
         className="relative flow-root h-full rounded-md shadow-md shadow-black/40 transition-colors cursor-not-allowed data-[pickable=true]:ring-2 data-[pickable=true]:ring-fuchsia-400 data-[pickable=true]:hover:brightness-125 data-[picked=true]:ring-2 data-[picked=true]:ring-emerald-400"
       >
-        <AnyCardFace card={card} assumed={assumed} isColorRelevant={isColorRelevant} />
+        {isFaceDown(card) ? (
+          <>
+            <span className="sr-only">Carta virada</span>
+            <CardBack className="h-[calc(100%-4px)] m-[2px]" />
+          </>
+        ) : (
+          <AnyCardFace card={card} assumed={assumed} isColorRelevant={isColorRelevant} />
+        )}
         {onPick && (
           <button
             type="button"
             onClick={onPick}
-            aria-label={`Escolher ${isNormal(card) ? `${card.cardValue} ${COLOR_NAMES[card.color]}` : SPECIAL_NAMES[card.special]}`}
+            aria-label={`Escolher ${labelOf(card)}`}
             className="absolute inset-0 rounded-md touch-manipulation focus-visible:outline-2 focus-visible:outline-emerald-400"
           />
         )}

@@ -164,6 +164,7 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
               down={me}
               ownerNames={me === 'top' ? { top: 'VOCÊ', bottom: 'OPONENTE' } : { top: 'OPONENTE', bottom: 'VOCÊ' }}
               turn={turn}
+              veiled={view.special?.veiled}
             />
           </div>
 

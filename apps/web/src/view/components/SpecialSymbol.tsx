@@ -62,6 +62,13 @@ const SYMBOLS: Record<SpecialKind, ReactNode> = {
       <path d="M4 12.5l7.5 7.5M7.5 16.5 2.5 21.5" {...line} strokeWidth={2.6} />
     </>
   ),
+  // Night sky: a thin moon and its stars
+  nyx: (
+    <>
+      <path d="M12.5 2.2A10 10 0 1 0 21.8 15 8.3 8.3 0 1 1 12.5 2.2Z" />
+      <path d="M16.5 4.5l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2L12 9l3.2-1.3ZM21 2l.6 1.4 1.4.6-1.4.6L21 6l-.6-1.4L19 4l1.4-.6Z" />
+    </>
+  ),
   // Horned mask
   loki: (
     <path

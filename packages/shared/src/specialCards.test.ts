@@ -39,9 +39,9 @@ function board() {
 }
 
 describe('special deck', () => {
-  it('has ten cards, two of them sapphires', () => {
-    expect(SPECIAL_DECK).toHaveLength(10)
-    expect(new Set(SPECIAL_DECK.map((card) => card.id)).size).toBe(10)
+  it('has eleven cards, two of them sapphires', () => {
+    expect(SPECIAL_DECK).toHaveLength(11)
+    expect(new Set(SPECIAL_DECK.map((card) => card.id)).size).toBe(11)
     expect(SPECIAL_DECK.filter((card) => card.special === 'sapphire')).toHaveLength(2)
   })
 })
@@ -87,6 +87,13 @@ describe('listSpecialMoves', () => {
   it('needs something to draw for Hermes', () => {
     expect(moves('hermes', board())).toEqual([{}])
     expect(moves('hermes', board(), { drawable: 0 })).toEqual([])
+  })
+
+  it('needs a card of the opponent without an owner for Nyx', () => {
+    expect(moves('nyx', board())).toEqual([{}])
+    // Only the claimed stone has cards of bottom.
+    const decided = claim(put(createStones(), 1, 'bottom', '4blue'), 1, 'bottom')
+    expect(moves('nyx', decided)).toEqual([])
   })
 
   it('keeps a player at most one special card ahead', () => {

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useAnimate, useReducedMotion, type Transition } from 'motion/react'
 
 type Flight = {
-  from: { x: number; y: number; scale: number; rotate: number }
+  from: { x: number; y: number; scale: number; rotate: number; rotateY?: number }
   transition: Transition
 }
 
@@ -32,7 +32,7 @@ export function useCardFlight(plan: (target: DOMRect) => Flight | null) {
     card.style.willChange = 'transform'
     const controls = animate(
       cardRef.current,
-      { x: [from.x, 0], y: [from.y, 0], scale: [from.scale, 1], rotate: [from.rotate, 0] },
+      { x: [from.x, 0], y: [from.y, 0], scale: [from.scale, 1], rotate: [from.rotate, 0], rotateY: [from.rotateY ?? 0, 0] },
       transition,
     )
     let isCurrent = true

@@ -14,7 +14,9 @@ const NAMES: Record<Player, string> = { top: 'TOP', bottom: 'BOTTOM' }
 
 export function Layout() {
   const { views, actions } = useBoard()
-  const { stones, turn: turnPlayer, mode } = views.top
+  const { turn: turnPlayer, mode } = views.top
+  // As seen by whoever plays: with a single screen, what Nyx hides from them is hidden from both.
+  const { stones, special } = views[turnPlayer]
   useGameSounds(views.top, true)
   // Hotseat: whoever is on turn acts; the other one may still read their special cards.
   const turns: Record<Player, Turn> = { top: useTurn(views.top, actions), bottom: useTurn(views.bottom, actions) }
@@ -46,7 +48,7 @@ export function Layout() {
 
           {/* Hotseat board: seats are absolute, so 'top' is drawn up and 'bottom' down. */}
           <div className="flex-1 flex flex-col justify-center px-1">
-            <StoneBoard stones={stones} mode={mode} up="top" down="bottom" ownerNames={NAMES} turn={turn} />
+            <StoneBoard stones={stones} mode={mode} up="top" down="bottom" ownerNames={NAMES} turn={turn} veiled={special?.veiled} />
           </div>
 
           <div className="relative">

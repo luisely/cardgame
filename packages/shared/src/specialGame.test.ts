@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { AnyCard } from './card'
 import { findClaimableStones } from './claimStone'
 import { deck, shuffle } from './deck'
+import { isFaceDown } from './faceDown'
 import { LONG_STONE_COUNT, STONE_COUNT } from './createStones'
 import { GameEngine, type EngineSnapshot } from './gameEngine'
 import type { Seat } from './protocol'
@@ -65,7 +66,7 @@ describe('special mode setup', () => {
     const view = start().viewFor('top')
     expect(view.myHand).toHaveLength(7)
     expect(view.myHand.every(isNormal)).toBe(true)
-    expect(view).toMatchObject({ opponentHandCount: 7, deckCount: 40, special: { deckCount: 10, step: 'play' } })
+    expect(view).toMatchObject({ opponentHandCount: 7, deckCount: 40, special: { deckCount: 11, step: 'play' } })
   })
 
   it('survives a rematch', () => {
@@ -73,7 +74,7 @@ describe('special mode setup', () => {
     engine.join(ID.top)
     engine.join(ID.bottom)
     expect(engine.rematch(ID.top)).toEqual({ ok: true })
-    expect(engine.viewFor('top')).toMatchObject({ mode: 'special', special: { deckCount: 10 } })
+    expect(engine.viewFor('top')).toMatchObject({ mode: 'special', special: { deckCount: 11 } })
   })
 })
 
@@ -86,7 +87,7 @@ describe('drawing', () => {
     expect(engine.drawCard(ID.bottom, 'normal')).toEqual({ ok: false, error: 'not-your-turn' })
 
     expect(engine.drawCard(ID.top, 'special')).toEqual({ ok: true })
-    expect(engine.viewFor('top')).toMatchObject({ turn: 'bottom', special: { step: 'play', deckCount: 9 } })
+    expect(engine.viewFor('top')).toMatchObject({ turn: 'bottom', special: { step: 'play', deckCount: 10 } })
     expect(ids(engine.viewFor('top').myHand)).toContain('sapphire-1')
     expect(engine.viewFor('bottom')).toMatchObject({ opponentHandCount: 7, special: { opponentSpecialCount: 1 } })
   })
@@ -176,6 +177,88 @@ describe('playing special cards', () => {
   })
 })
 
+describe('Nyx', () => {
+  /** Bottom holds stone 1 for sure and has a card on stone 2; top has just played Nyx. */
+  function nightFalls(bottom = '1blue 2blue') {
+    const stones = onStone(1, 'bottom', '5blue', onStone(0, 'top', '1green', onStone(0, 'bottom', '7red 8red 9red')))
+    const engine = setUp({ top: 'nyx 2red', bottom, stones })
+    expect(engine.playSpecial(ID.top, 'nyx', {})).toEqual({ ok: true })
+    return engine
+  }
+  const seen = (engine: GameEngine, seat: Seat, stoneIndex: number) => engine.viewFor(seat).stones[stoneIndex].bottom.cards
+
+  it('covers the cards of the opponent on their next turn, from them only', () => {
+    const engine = nightFalls()
+    expect(engine.viewFor('bottom').special!.veiled).toBeNull()
+    expect(seen(engine, 'bottom', 0).some(isFaceDown)).toBe(false)
+
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.viewFor('bottom').special!.veiled).toBe('bottom')
+    expect(engine.viewFor('bottom').stones[0].bottom).toMatchObject({ points: 0 })
+    expect([...seen(engine, 'bottom', 0), ...seen(engine, 'bottom', 1)].every(isFaceDown)).toBe(true)
+    expect(ids(engine.viewFor('bottom').stones[0].top.cards)).toEqual(['1green'])
+    expect(ids(seen(engine, 'top', 0))).toEqual(['7red', '8red', '9red'])
+  })
+
+  it('is kept from the opponent until the turn is theirs', () => {
+    const engine = nightFalls()
+    expect(engine.viewFor('top').special!.lastSpecial).toEqual({ seat: 'top', kind: 'nyx' })
+    expect(JSON.stringify(engine.viewFor('bottom'))).not.toContain('nyx')
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.viewFor('bottom').special).toMatchObject({
+      lastSpecial: { seat: 'top', kind: 'nyx' },
+      discard: [special('nyx')],
+    })
+  })
+
+  it('leaves what is played in the dark face up, and ends with the turn', () => {
+    const engine = nightFalls()
+    engine.drawCard(ID.top, 'normal')
+    engine.placeCard(ID.bottom, 1, '1blue')
+    expect(seen(engine, 'bottom', 1).map(isFaceDown)).toEqual([true, false])
+    engine.undoPlay(ID.bottom)
+    expect(seen(engine, 'bottom', 1).map(isFaceDown)).toEqual([true])
+    engine.placeCard(ID.bottom, 1, '1blue')
+    engine.drawCard(ID.bottom, 'normal')
+    expect(ids(seen(engine, 'bottom', 1))).toEqual(['1blue', '5blue'])
+    expect(engine.viewFor('bottom').special!.veiled).toBeNull()
+  })
+
+  it('puts claims off by a turn', () => {
+    const engine = nightFalls()
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.claimStone(ID.bottom, 0)).toEqual({ ok: false, error: 'cannot-claim' })
+    engine.placeCard(ID.bottom, 1, '1blue')
+    engine.drawCard(ID.bottom, 'normal')
+    engine.placeCard(ID.top, 3, '2red')
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.claimStone(ID.bottom, 0)).toEqual({ ok: true })
+  })
+
+  it('lets Odin move a card nobody showed him, still covered', () => {
+    const engine = nightFalls('odin 1blue')
+    engine.drawCard(ID.top, 'normal')
+    const [card] = seen(engine, 'bottom', 1)
+    expect(engine.playSpecial(ID.bottom, 'odin', { stoneIndex: 1, cardId: card.id, toStoneIndex: 4 })).toEqual({ ok: true })
+    expect(seen(engine, 'bottom', 4)).toEqual([card])
+    expect(ids(seen(engine, 'top', 4))).toEqual(['5blue'])
+  })
+
+  it('survives the room going to sleep', () => {
+    const engine = nightFalls()
+    engine.drawCard(ID.top, 'normal')
+    const resumed = new GameEngine(identity)
+    resumed.restore(JSON.parse(JSON.stringify(engine.snapshot())) as EngineSnapshot)
+    expect(resumed.viewFor('bottom').stones).toEqual(engine.viewFor('bottom').stones)
+  })
+
+  it('passes with whoever could only claim', () => {
+    const engine = nightFalls('')
+    engine.drawCard(ID.top, 'normal')
+    expect(engine.viewFor('top')).toMatchObject({ turn: 'top', special: { passedBy: 'bottom', veiled: null } })
+  })
+})
+
 describe('taking a play back', () => {
   const stones = onStone(1, 'bottom', '8blue 9blue', onStone(0, 'top', '8red 9red'))
   const lastSpecial = { seat: 'bottom', kind: 'pearl' } as const
@@ -186,12 +269,13 @@ describe('taking a play back', () => {
     ['nullify', { stoneIndex: 0 }],
     ['odin', { stoneIndex: 0, cardId: '9red', toStoneIndex: 2 }],
     ['ares', { stoneIndex: 1, cardId: '9blue' }],
+    ['nyx', {}],
     ['loki', { stoneIndex: 1, cardId: '9blue', toStoneIndex: 0 }],
   ])('leaves the match as it was before %s', (id, move) => {
     const engine = setUp({ top: `${id} 2red`, stones, special: { lastSpecial, passedBy: 'bottom', undo: null } })
     const before = engine.snapshot()
     const play = () =>
-      id === '1red' ? engine.placeCard(ID.top, move.stoneIndex, id) : engine.playSpecial(ID.top, id, move)
+      id === '1red' ? engine.placeCard(ID.top, 0, id) : engine.playSpecial(ID.top, id, move)
     expect(play()).toEqual({ ok: true })
     expect(engine.undoPlay(ID.bottom)).toEqual({ ok: false, error: 'not-your-turn' })
 
@@ -350,7 +434,8 @@ describe('random matches', () => {
     }
     const open = stones.flatMap((stone, index) => (isOpenFor(stone, seat) ? [index] : []))
     const plays = myHand.filter(isNormal).flatMap((card) => open.map((index) => () => engine.placeCard(me, index, card.id)))
-    const claims = findClaimableStones(stones, seat, state?.discard).map((index) => () => engine.claimStone(me, index))
+    const claimable = state?.veiled ? [] : findClaimableStones(stones, seat, state?.discard)
+    const claims = claimable.map((index) => () => engine.claimStone(me, index))
     const specials = state
       ? myHand.filter(isSpecial).flatMap((card) =>
           listSpecialMoves(card.special, {
@@ -399,7 +484,10 @@ describe('random matches', () => {
 
         for (const seat of ['top', 'bottom'] as const) {
           const view = JSON.stringify(engine.viewFor(seat))
-          const secret = [...hidden, ...ids(state.hands[seat === 'top' ? 'bottom' : 'top'])]
+          const veil = state.special?.veil
+          const covered = veil?.seat === seat && engine.turn === seat ? veil.cards : []
+          const face = state.stones.flatMap((stone) => ids(stone[seat].cards))
+          const secret = [...covered.filter((id) => face.includes(id)), ...hidden, ...ids(state.hands[seat === 'top' ? 'bottom' : 'top'])]
           expect(secret.filter((id) => view.includes(`"id":"${id}"`))).toEqual([])
         }
       }

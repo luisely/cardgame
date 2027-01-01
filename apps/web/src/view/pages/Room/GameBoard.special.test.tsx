@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import type { AnyCard } from '@shared/card'
 import { createStones } from '@shared/createStones'
+import { hideCards } from '@shared/faceDown'
 import type { PlayerView, SpecialView } from '@shared/protocol'
 import { SPECIAL_DECK, type SpecialKind } from '@shared/specialCards'
 import { reducer } from '@shared/stoneReducer'
@@ -58,6 +59,7 @@ function setUp(hand: AnyCard[], state: Partial<SpecialView> = {}, overrides: Par
       passedBy: null,
       lastSpecial: null,
       canUndo: false,
+      veiled: null,
       ...state,
     },
     ...overrides,
@@ -128,6 +130,40 @@ describe('special cards on the board', () => {
     expect(playSpecial).toHaveBeenCalledWith('hermes', {})
   })
 
+  it('uses Nyx without a target', () => {
+    const { playSpecial } = setUp([red(1), special('nyx')])
+    tapHand(1)
+    tap(/^usar$/i)
+    expect(playSpecial).toHaveBeenCalledWith('nyx', {})
+  })
+
+  it('plays in the dark under Nyx: no faces, no claims, and Odin points blindly', () => {
+    let stones = stonesInPlay()
+    stones = reducer(stones, {
+      type: 'ADD_CARD',
+      payload: { stoneIndex: 0, player: 'bottom', card: red(7), isManual: true },
+    })
+    const hidden = ['7red', '8red', '9red']
+    // The same stone is there to be claimed by daylight.
+    setUp([red(1)], {}, { stones })
+    expect(button(/reivindicar/i)).not.toBeNull()
+    cleanup()
+
+    const { playSpecial } = setUp(
+      [red(1), special('odin')],
+      { veiled: 'bottom', lastSpecial: { seat: 'top', kind: 'nyx' } },
+      { stones: hideCards(stones, 'bottom', hidden) },
+    )
+    expect(screen.getAllByText('Carta virada')).toHaveLength(3)
+    expect(button(/reivindicar/i)).toBeNull()
+    expect(screen.queryByTitle(/sequência|soma/i)).toBeNull()
+    expect(screen.getByText(/jogue de memória/i)).not.toBeNull()
+    tapHand(1)
+    fireEvent.click(screen.getAllByRole('button', { name: /escolher carta virada/i })[0])
+    fireEvent.click(targets()[0])
+    expect(playSpecial).toHaveBeenCalledWith('odin', { stoneIndex: 0, cardId: 'face-down-0', toStoneIndex: 1 })
+  })
+
   it('says why a special card cannot be played', () => {
     setUp([red(1), special('pearl')], { specialsPlayed: { top: 0, bottom: 1 } })
     tapHand(1)
@@ -190,6 +226,19 @@ describe('steps of the special turn', () => {
     expect(button(/comprar carta/i)).toBeNull()
   })
 
+  it('explains what the decks are for', () => {
+    setUp([red(1)], { step: 'draw', canUndo: true })
+    expect(screen.getByText(/escolha de qual baralho comprar 1 carta/i)).not.toBeNull()
+    expect(screen.getByText(/encerra a vez.*volte a carta/i)).not.toBeNull()
+    cleanup()
+    setUp([red(1)], { step: 'draw', deckCount: 0 })
+    expect(screen.getByText(/compre 1 carta do baralho que resta/i)).not.toBeNull()
+    cleanup()
+    setUp([red(1)], { step: 'hermesDraw', pending: { draws: 3, returns: 2 } })
+    expect(screen.getByText(/comprar 3 cartas/i)).not.toBeNull()
+    expect(screen.queryByText(/encerra a vez/i)).toBeNull()
+  })
+
   it('takes the play back instead of drawing, once, and only while it can', () => {
     const { undoPlay } = setUp([red(1)], { step: 'draw', canUndo: true })
     tap(/voltar a carta/i)
@@ -230,9 +279,38 @@ describe('steps of the special turn', () => {
     expect(screen.getByText('O oponente jogou Loki')).not.toBeNull()
   })
 
+  it('opens the discard with the latest card first and the normal ones by suit', () => {
+    setUp([red(1)], { discard: [blue(3), special('ares'), red(9), blue(1), special('odin')] })
+    tap(/ver o descarte: 5 cartas/i)
+    const dialog = screen.getByRole('dialog', { name: 'Descarte' })
+    expect(dialog.textContent).toMatch(/5 cartas fora do jogo.*Última descartada.*Odin.*Cartas normais.*Ares/)
+    const faces = [...dialog.querySelectorAll('li .sr-only')].map((face) => face.textContent)
+    expect(faces.at(-1)).toBe('Ares')
+    expect(faces.indexOf('1 azul') + 1).toBe(faces.indexOf('3 azul'))
+  })
+
   it('keeps the classic board free of all this', () => {
     setUp([red(1)], {}, { mode: 'classic', special: null })
     expect(button(/descarte/i)).toBeNull()
+  })
+})
+
+describe('a stone under symmetry', () => {
+  const sevens = (...colors: Array<'red' | 'blue' | 'green' | 'zinc'>) => {
+    let stones = reducer(createStones(), { type: 'CAST_SPELL', payload: { stoneIndex: 0, spell: 'symmetry' } })
+    for (const color of colors) {
+      const card = { id: `7${color}`, cardValue: 7, color }
+      stones = reducer(stones, { type: 'ADD_CARD', payload: { stoneIndex: 0, player: 'bottom', card, isManual: true } })
+    }
+    return stones
+  }
+
+  it('calls four of a kind by its name, and three of them nothing yet', () => {
+    setUp([red(1)], {}, { stones: sevens('red', 'blue', 'green', 'zinc') })
+    expect(screen.getByTitle('Quadra')).not.toBeNull()
+    cleanup()
+    setUp([red(1)], {}, { stones: sevens('red', 'blue', 'green') })
+    expect(screen.queryByTitle(/quadra|trinca/i)).toBeNull()
   })
 })
 

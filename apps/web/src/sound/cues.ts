@@ -24,6 +24,10 @@ const cardsOnTable = (view: PlayerView) => view.stones.reduce((total, stone) => 
 
 const cardsInDecks = (view: PlayerView) => view.deckCount + (view.special?.deckCount ?? 0)
 
+/** Whether cards were turned face down or up between the two views, which renames them. */
+const isTurning = (before: PlayerView, after: PlayerView) =>
+  (before.special?.veiled ?? null) !== (after.special?.veiled ?? null)
+
 /** What has been put on the table, and where. A card that changes stones counts as put again. */
 function placements(view: PlayerView): Set<string> {
   const found = new Set<string>()
@@ -80,10 +84,15 @@ export function cuesBetween(before: PlayerView | null, after: PlayerView, isHots
 
   const already = placements(before)
   // A spell turns into a mark on the stone: no card lands anywhere.
-  if (!isSpell && [...placements(after)].some((placement) => !already.has(placement))) {
+  const isPlaced = isTurning(before, after)
+    ? cardsOnTable(after) !== cardsOnTable(before)
+    : [...placements(after)].some((placement) => !already.has(placement))
+  if (!isSpell && isPlaced) {
     cues.push({ sound: 'place', delay: landing })
   }
-  if (special) {
+  // Nyx sounds as the night falls, when the turn passes, and not as she is played.
+  if (after.special?.veiled && !before.special?.veiled) cues.push({ sound: 'god', delay: 0 })
+  if (special && special !== 'nyx') {
     // A diamond rings as it touches the stone; the others act from the moment they are played.
     if (isDiamondKind(special)) cues.push({ sound: 'diamond', delay: landing })
     else cues.push({ sound: isSpell ? 'spell' : 'god', delay: 0 })

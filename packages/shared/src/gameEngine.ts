@@ -5,6 +5,7 @@ import { deck as fullDeck, shuffle as defaultShuffle } from './deck'
 import { handSizeOf, type GameMode } from './mode'
 import { canClaimStone, findClaimableStones, otherPlayer as other } from './claimStone'
 import { createStones, isSideComplete, type StoneCount } from './createStones'
+import { hideCards, revealId } from './faceDown'
 import {
   isDiamond,
   isNormal,
@@ -51,6 +52,11 @@ type SpecialState = {
   sapphirePlayed: Record<Seat, boolean>
   passedBy: Seat | null
   lastSpecial: { seat: Seat; kind: SpecialKind } | null
+  /**
+   * Nyx: cards this player cannot see on their next turn. It is set as she is played, and only
+   * in force once the turn is theirs.
+   */
+  veil?: { seat: Seat; cards: string[] } | null
   /** The match before the card just played, while it can still be taken back. */
   undo?: UndoState | null
 }
@@ -58,7 +64,7 @@ type SpecialState = {
 /** Everything a play may change before a card is drawn. */
 type UndoState = { hand: AnyCard[]; stones: Stone[] } & Pick<
   SpecialState,
-  'discard' | 'specialsPlayed' | 'sapphirePlayed' | 'passedBy' | 'lastSpecial'
+  'discard' | 'specialsPlayed' | 'sapphirePlayed' | 'passedBy' | 'lastSpecial' | 'veil'
 >
 
 export type EngineSnapshot = {
@@ -157,6 +163,7 @@ export class GameEngine {
             sapphirePlayed: { top: false, bottom: false },
             passedBy: null,
             lastSpecial: null,
+            veil: null,
           }
         : null
     // As many as there were: a rematch keeps the length of the match.
@@ -214,6 +221,7 @@ export class GameEngine {
 
     const refusal = this.refusal(playerId, 'play')
     if (refusal) return fail(refusal)
+    if (this.isVeiled(seat)) return fail('cannot-claim')
     if (!canClaimStone(this.stones, stoneIndex, seat, this.special?.discard)) return fail('cannot-claim')
 
     this.stones = reducer(this.stones, { type: 'CLAIM_STONE', payload: { stoneIndex, player: seat } })
@@ -240,16 +248,20 @@ export class GameEngine {
     const card = this.hands[seat].filter(isSpecial).find((c) => c.id === cardId)
     if (!card) return fail('card-not-in-hand')
 
+    // Whoever plays in the dark points at a card without knowing which.
+    const hidden = this.isVeiled(seat) ? special.veil!.cards : []
+    const target = move.cardId === undefined ? move : { ...move, cardId: revealId(move.cardId, hidden) }
+
     const context = this.contextFor(seat, special)
     if (!isWithinSpecialLimit(context)) return fail('special-limit')
     if (card.special === 'sapphire' && special.sapphirePlayed[seat]) return fail('sapphire-used')
-    if (!listSpecialMoves(card.special, context).some((legal) => isSameMove(legal, move))) return fail('invalid-target')
+    if (!listSpecialMoves(card.special, context).some((legal) => isSameMove(legal, target))) return fail('invalid-target')
 
     this.rememberForUndo(seat, special)
     this.takeFromHand(seat, [cardId])
     special.specialsPlayed = { ...special.specialsPlayed, [seat]: special.specialsPlayed[seat] + 1 }
     special.lastSpecial = { seat, kind: card.special }
-    this.applySpecial(seat, card, move, special)
+    this.applySpecial(seat, card, target, special)
     return OK
   }
 
@@ -282,6 +294,13 @@ export class GameEngine {
       special.step = 'hermesDraw'
       special.pending = { draws, returns: draws - 1 }
       this.continueHermes(special)
+      return
+    }
+
+    if (card.special === 'nyx') {
+      const open = this.stones.filter((stone) => !stone.winner)
+      special.veil = { seat: other(seat), cards: open.flatMap((stone) => stone[other(seat)].cards.map(({ id }) => id)) }
+      this.drawAfterPlay()
       return
     }
 
@@ -320,7 +339,7 @@ export class GameEngine {
   }
 
   private rememberForUndo(seat: Seat, special: SpecialState) {
-    const { discard, specialsPlayed, sapphirePlayed, passedBy, lastSpecial } = special
+    const { discard, specialsPlayed, sapphirePlayed, passedBy, lastSpecial, veil } = special
     special.undo = {
       hand: this.hands[seat],
       stones: this.stones,
@@ -329,6 +348,7 @@ export class GameEngine {
       sapphirePlayed,
       passedBy,
       lastSpecial,
+      veil,
     }
   }
 
@@ -451,8 +471,19 @@ export class GameEngine {
     special.step = 'play'
     special.pending = { draws: 0, returns: 0 }
     special.undo = null
+    this.liftVeil(special)
     this.turn = other(this.turn)
     this.passWhileIdle()
+  }
+
+  /** Whether this player is on turn with their cards face down. */
+  private isVeiled(seat: Seat): boolean {
+    return this.turn === seat && this.special?.veil?.seat === seat
+  }
+
+  /** As a turn ends, if it was the one Nyx covered. */
+  private liftVeil(special: SpecialState) {
+    if (special.veil?.seat === this.turn) special.veil = null
   }
 
   private contextFor(seat: Seat, special: SpecialState): SpecialContext {
@@ -471,7 +502,7 @@ export class GameEngine {
     return (
       canPlaceFromHand(this.stones, hand, this.turn) ||
       hand.filter(isSpecial).some((card) => listSpecialMoves(card.special, context).length > 0) ||
-      findClaimableStones(this.stones, this.turn, special.discard).length > 0
+      (!this.isVeiled(this.turn) && findClaimableStones(this.stones, this.turn, special.discard).length > 0)
     )
   }
 
@@ -487,6 +518,7 @@ export class GameEngine {
       return
     }
     special.passedBy = this.turn
+    this.liftVeil(special)
     this.turn = other(this.turn)
   }
 
@@ -538,6 +570,9 @@ export class GameEngine {
   viewFor(seat: Seat): PlayerView {
     const { special } = this
     const opponentHand = this.hands[other(seat)]
+    const isVeiled = this.isVeiled(seat)
+    // Nyx comes as a surprise: until the turn is theirs, her target is not told she was played.
+    const isUnaware = special?.veil?.seat === seat && !isVeiled
     return {
       phase: this.phase,
       mode: this.mode,
@@ -546,7 +581,7 @@ export class GameEngine {
       myHand: this.hands[seat],
       opponentHandCount: opponentHand.length,
       deckCount: this.deck.length,
-      stones: this.stones,
+      stones: isVeiled ? hideCards(this.stones, seat, special!.veil!.cards) : this.stones,
       winner: this.winner(),
       opponentConnected: this.connected[other(seat)],
       // Field by field: spreading the state would leak the order of the special deck.
@@ -555,11 +590,12 @@ export class GameEngine {
         pending: special.pending,
         deckCount: special.deck.length,
         opponentSpecialCount: opponentHand.filter(isSpecial).length,
-        discard: special.discard,
+        discard: isUnaware ? special.discard.filter((card) => !isSpecial(card) || card.special !== 'nyx') : special.discard,
         specialsPlayed: special.specialsPlayed,
         sapphirePlayed: special.sapphirePlayed,
         passedBy: special.passedBy,
-        lastSpecial: special.lastSpecial,
+        lastSpecial: isUnaware ? null : special.lastSpecial,
+        veiled: this.isVeiled(this.turn) ? this.turn : null,
         // Only whether: the state itself holds the hand of whoever played.
         canUndo: special.step === 'draw' && !!special.undo,
       },

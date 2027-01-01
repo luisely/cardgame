@@ -127,7 +127,16 @@ export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
 
     if (view.winner) return null
     if (draw) {
-      return <DrawButtons counts={{ normal: view.deckCount, special: special.deckCount }} onDraw={draw} onUndo={turn.undo} />
+      const isHermes = turn.step === 'hermesDraw'
+      return (
+        <DrawButtons
+          counts={{ normal: view.deckCount, special: special.deckCount }}
+          draws={isHermes ? special.pending.draws : 1}
+          isLastStep={!isHermes}
+          onDraw={draw}
+          onUndo={turn.undo}
+        />
+      )
     }
 
     const passButton = turn.pass && <BarButton onClick={turn.pass}>Passar</BarButton>
@@ -140,7 +149,11 @@ export function TurnBar({ view, turn, opponentName }: TurnBarProps) {
           title={`${opponentName} jogou ${SPECIAL_NAMES[last.kind]}`}
           actions={passButton}
         >
-          <EffectText kind={last.kind} />
+          {last.kind === 'nyx' && turn.isVeiled ? (
+            'Suas cartas estão viradas nesta vez. Jogue de memória, sem reivindicar.'
+          ) : (
+            <EffectText kind={last.kind} />
+          )}
         </HelpPanel>
       )
     }

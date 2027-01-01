@@ -8,7 +8,7 @@ export type DiamondKind = 'sapphire' | 'pearl' | 'topaz'
 /** Spells change the rules of the stone they are cast on. */
 export type SpellKind = 'nullify' | 'symmetry'
 /** Gods take effect once and go to the discard pile. */
-export type GodKind = 'hermes' | 'odin' | 'ares' | 'loki'
+export type GodKind = 'hermes' | 'odin' | 'ares' | 'loki' | 'nyx'
 export type SpecialKind = DiamondKind | SpellKind | GodKind
 
 export type SpecialCard = { id: string; special: SpecialKind }
@@ -35,11 +35,12 @@ export const SPECIAL_DECK: SpecialCard[] = [
   { id: 'odin', special: 'odin' },
   { id: 'ares', special: 'ares' },
   { id: 'loki', special: 'loki' },
+  { id: 'nyx', special: 'nyx' },
 ]
 
 /**
  * What a special card is aimed at. Diamonds and spells: the stone. Odin, Ares and Loki: a
- * card on a stone, and where it goes (nowhere means discarded). Hermes: nothing.
+ * card on a stone, and where it goes (nowhere means discarded). Hermes and Nyx: nothing.
  */
 export type SpecialMove = { stoneIndex?: number; cardId?: string; toStoneIndex?: number }
 
@@ -85,6 +86,8 @@ export function listSpecialMoves(kind: SpecialKind, context: SpecialContext): Sp
       return unclaimed.filter((index) => !stones[index].spells.includes(kind)).map((stoneIndex) => ({ stoneIndex }))
     case 'hermes':
       return drawable > 0 ? [{}] : []
+    case 'nyx':
+      return cardsOf(opponentOf(player)).length > 0 ? [{}] : []
     case 'odin':
       return cardsOf(player).flatMap(({ stoneIndex, card }) => [
         { stoneIndex, cardId: card.id },
