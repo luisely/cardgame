@@ -44,6 +44,20 @@ export type SpecialView = {
   canUndo: boolean
 }
 
+/** The time of the turn, in matches against the clock. Public. */
+export type ClockView = {
+  /** Seconds a turn has. */
+  limit: number
+  /** Milliseconds left as this was sent. Not a time of day: the clocks of the players may be off. */
+  remaining: number
+  /** Turns in a row each player let run out. */
+  missed: Record<Seat, number>
+  /** Who ran out of time last, until someone finishes a turn by themselves. */
+  timedOut: Seat | null
+  /** Who lost the match for running out of time too often. */
+  forfeitedBy: Seat | null
+}
+
 /**
  * The per-player, filtered projection of the authoritative game state.
  * The server MUST NOT include the opponent's hand cards nor the deck order.
@@ -61,11 +75,13 @@ export type PlayerView = {
   opponentConnected: boolean
   /** Null in the classic mode. */
   special: SpecialView | null
+  /** Null without a time limit. */
+  clock: ClockView | null
 }
 
 export type ClientMessage =
-  // The mode and the number of stones are heeded only from whoever opens the room.
-  | { type: 'join'; playerId: string; mode?: GameMode; stoneCount?: StoneCount }
+  // The settings of the match are heeded only from whoever opens the room.
+  | { type: 'join'; playerId: string; mode?: GameMode; stoneCount?: StoneCount; isTimed?: boolean }
   | { type: 'placeCard'; stoneIndex: number; cardId: string }
   | { type: 'claimStone'; stoneIndex: number }
   | { type: 'playSpecial'; cardId: string; move: SpecialMove }
@@ -111,6 +127,8 @@ const isStoneIndex = (value: unknown): value is number =>
 const isOptional = <T>(value: unknown, check: (value: unknown) => value is T): value is T | undefined =>
   value === undefined || check(value)
 
+const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean'
+
 const isString = (value: unknown): value is string => typeof value === 'string'
 
 /** Copies only the known fields, so nothing else a client sends gets any further. */
@@ -132,12 +150,13 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
   if (typeof data !== 'object' || data === null) return null
 
-  const { type, playerId, stoneIndex, cardId, mode, stoneCount, move, deck, cardIds } = data as Record<string, unknown>
+  const { type, playerId, stoneIndex, cardId, mode, stoneCount, isTimed, move, deck, cardIds } = data as Record<string, unknown>
   switch (type) {
     case 'join':
       if (typeof playerId !== 'string' || !playerId || playerId.length > MAX_PLAYER_ID_LENGTH) return null
       if (!isOptional(mode, isGameMode) || !isOptional(stoneCount, isStoneCount)) return null
-      return { type, playerId, mode, stoneCount }
+      if (!isOptional(isTimed, isBoolean)) return null
+      return { type, playerId, mode, stoneCount, isTimed }
     case 'placeCard':
       if (!isStoneIndex(stoneIndex) || typeof cardId !== 'string') return null
       return { type, stoneIndex, cardId }

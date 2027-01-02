@@ -11,6 +11,7 @@ Jogo de cartas para 2 jogadores, no navegador. Dois modos: **online** (salas por
 - **Passar:** é automático, só para quem não tem onde jogar nem o que reivindicar (`turn.ts`).
 - **Pedra:** até 3 cartas por lado. Resolve sozinha quando os dois lados estão completos: vence quem tem mais pontos. **Empate: vence quem completou seu lado primeiro** (`firstToComplete`).
 - **Vitória:** a maioria das pedras (4 de 7, 5 de 9; `stonesToWin`) **ou** 3 vizinhas. A partida termina na hora. Não existe empate, porque a quantidade de pedras é sempre ímpar.
+- **Tempo por vez** (só online): 60s no clássico e 90s com especiais (`TURN_SECONDS`), para a vez inteira; voltar a jogada não devolve tempo. Quem abre a sala pode desligar (`?time=off`). Se acabar, o jogo termina a vez (`timeOut`): a carta normal mais fraca, onde o jogador tem menos cartas, e a compra. Pular a vez seria vantagem. Três seguidas (`MAX_MISSED_TURNS`) perdem a partida. O relógio só para com os dois desconectados.
 - **Partida longa:** só muda a quantidade de pedras. Quem abre a sala escolhe (`?stones=9`); o convite não a leva, e a revanche a mantém.
 
 Pontos de um lado = soma dos valores + bônus, aplicado ao completar 3 cartas:
@@ -91,7 +92,8 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - **Toda mudança de estado precisa de `persist()` antes do broadcast.** O objeto hiberna (`hibernate: true`) e perde a memória; `onStart` o reconstrói do snapshot. Campo novo no engine deve entrar em `snapshot()` e `restore()`, tolerando snapshots antigos sem ele.
 - **Compare conexões por identidade, não por `id`.** Quem reconecta reutiliza o id.
 - **`connected` não é persistido:** é recalculado a partir dos sockets vivos.
-- **Expiração:** cada gravação renova um alarme de 24h; ao disparar, a sala sem conexões é apagada.
+- **Alarme:** só existe um por sala. Com o relógio correndo, ele marca o fim da vez; senão, é a expiração, renovada para 24h a cada gravação: ao disparar, a sala sem conexões é apagada. O engine não tem temporizador: recebe a hora (`now`) e diz quando acaba (`deadline`).
+- **Tempo restante, não horário:** a `PlayerView` leva os milissegundos que faltam, porque o relógio dos aparelhos pode estar errado. O servidor dá 1s a mais do que mostra, pela demora da rede.
 
 ### Detalhes do cliente
 
@@ -112,6 +114,8 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - Em telas largas (variante `wide`), a mão cresce com a altura da janela (`WIDE_HAND_HEIGHT`, em `CardsPlayer`), só até onde a mesa e as duas mãos do modo local ainda cabem.
 - Toda carta tem gravura, moldura e luz (`.foil-*`, em `index.css`), completas na mão e discretas no resto. Há uma gravura por naipe e uma por categoria de especial. As normais são propositalmente mais simples: só a própria cor, sem purpurina, sem `mix-blend-mode` nem brilho em laço (pode haver mais de 50 na tela). As gravuras são máscaras SVG em `src/view/assets/foil/`. O verso (`CardBack`) é uma imagem SVG por baralho, em `src/view/assets/back/`, que esconde os traços finos quando desenhada muito pequena. O logo (`GameLogo`) é feito com as mesmas cartas. A luz segue `--foil-x`/`--foil-y` e a inclinação, `--tilt-x`/`--tilt-y`: o mouse as move (`foilTilt.ts`) e, no toque, a carta selecionada as anima. Na selecionada, uma luz corre pela moldura, na cor da carta (`--glow`). Para a gravura não embaçar no Firefox, a carta da mão mede pixels inteiros e pares, só tem perspectiva enquanto se inclina (`--depth`) e, inclinada, é desenhada maior e encolhida (`--larger`: 4 no Firefox, com leve suavização, e 1,5 nos outros; mais que isso serrilha os traços), menos em telas densas, como as de celular. A ampliação só é desfeita depois que a carta assenta, junto com `--depth`; antes disso, a gravura pisca quando o mouse sai. Cada navegador combina `zoom` e `cqw` de um jeito: mudou algo aí, confira os tamanhos no Chrome, no Firefox e no WebKit. Confira isso com uma captura da tela: a do navegador automatizado redesenha a página e esconde o problema.
 - Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
+- `TurnClock` fica sob o placar e só mostra o tempo; quem age é o servidor. Precisa tolerar `clock` ausente, de um servidor antigo.
+- O site pode ser instalado (`public/manifest.webmanifest`, ícones em `public/icons/`) e abre em tela cheia. Não há service worker, de propósito: um site guardado no aparelho poderia ficar incompatível com o servidor. No iPhone, o app instalado e o Safari não dividem o `localStorage`, então são jogadores diferentes.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - Os sons saem da diferença entre duas `PlayerView` (`cuesBetween`, em `cues.ts`), não dos toques: assim a jogada do oponente também soa. Os atrasos acompanham as animações; mudou uma, reveja o outro. O navegador bloqueia o áudio até o primeiro toque, e o que não pôde tocar é descartado. Gravações CC0 do Kenney em `sound/files/`.
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.

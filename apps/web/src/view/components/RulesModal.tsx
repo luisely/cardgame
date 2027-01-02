@@ -2,7 +2,7 @@ import type { Card } from '@shared/card'
 import { COMBO_EXAMPLES } from '@shared/comboExamples'
 import { CARDS_PER_STONE_SIDE, STONE_COUNT } from '@shared/createStones'
 import { CARD_VALUES, deck, DECK_COLORS, HAND_SIZE } from '@shared/deck'
-import { SPECIAL_HAND_SIZE } from '@shared/mode'
+import { MAX_MISSED_TURNS, SPECIAL_HAND_SIZE, TURN_SECONDS } from '@shared/mode'
 import { SPECIAL_DECK } from '@shared/specialCards'
 import { ADJACENT_STONES_TO_WIN, stonesToWin } from '@shared/winCondition'
 import { memo, type ReactNode } from 'react'
@@ -132,6 +132,11 @@ export const RulesModal = memo(function RulesModal({ open, onClose, stoneCount =
             <p className="rounded-md border-l-4 border-emerald-500 bg-emerald-500/10 px-3 py-2 text-white/80">
               <b className="text-emerald-300">Qualquer carta pode ir em qualquer pedra</b> com espaço do seu lado. Não é
               obrigatório formar trinca, sequência ou outra combinação: elas só deixam o seu lado mais forte.
+            </p>
+            <p className="text-white/80">
+              Em partidas online com <b className="text-white">tempo</b>, cada vez dura {TURN_SECONDS.classic} segundos, ou{' '}
+              {TURN_SECONDS.special} com cartas especiais. Se acabar, o jogo joga por você. Quem deixar acabar{' '}
+              {MAX_MISSED_TURNS} vezes seguidas perde a partida.
             </p>
           </section>
 

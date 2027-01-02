@@ -1,8 +1,8 @@
 import type { AnyCard, Card } from './card'
 import { Stone } from './stone'
-import { DeckKind, GameErrorCode, GamePhase, PlayerView, Seat, TurnStep } from './protocol'
+import { ClockView, DeckKind, GameErrorCode, GamePhase, PlayerView, Seat, TurnStep } from './protocol'
 import { deck as fullDeck, shuffle as defaultShuffle } from './deck'
-import { handSizeOf, type GameMode } from './mode'
+import { handSizeOf, MAX_MISSED_TURNS, TURN_SECONDS, type GameMode } from './mode'
 import { canClaimStone, findClaimableStones, otherPlayer as other } from './claimStone'
 import { createStones, isSideComplete, type StoneCount } from './createStones'
 import { hideCards, revealId } from './faceDown'
@@ -22,7 +22,7 @@ import {
   type SpecialMove,
 } from './specialCards'
 import { reducer } from './stoneReducer'
-import { canPlaceFromHand, turnAfterClaiming, turnAfterPlacing } from './turn'
+import { canPlaceFromHand, isOpenFor, turnAfterClaiming, turnAfterPlacing } from './turn'
 import { findWinner } from './winCondition'
 
 type Hands = { top: AnyCard[]; bottom: AnyCard[] }
@@ -67,6 +67,25 @@ type UndoState = { hand: AnyCard[]; stones: Stone[] } & Pick<
   'discard' | 'specialsPlayed' | 'passedBy' | 'lastSpecial' | 'veil'
 >
 
+/** Kept only in matches against the clock. */
+type ClockState = {
+  /** When the turn runs out. Null while nobody is playing or both players are away. */
+  deadline: number | null
+  missed: Record<Seat, number>
+  timedOut: Seat | null
+  forfeitedBy: Seat | null
+}
+
+/** Added to what players are shown, for a play sent at the last moment to still arrive. */
+const LATENCY_GRACE_MS = 1000
+
+const newClock = (): ClockState => ({
+  deadline: null,
+  missed: { top: 0, bottom: 0 },
+  timedOut: null,
+  forfeitedBy: null,
+})
+
 export type EngineSnapshot = {
   phase: GamePhase
   turn: Seat
@@ -77,6 +96,8 @@ export type EngineSnapshot = {
   /** Missing from matches saved before the special mode existed: those are classic. */
   mode?: GameMode
   special?: SpecialState | null
+  /** Missing from matches saved before there was a time limit. */
+  clock?: ClockState | null
 }
 
 /**
@@ -96,7 +117,14 @@ export class GameEngine {
   /** Null in the classic mode, and until the cards are dealt. */
   private special: SpecialState | null = null
 
-  constructor(private readonly shuffle: Shuffle = defaultShuffle) {}
+  /** Null without a time limit. */
+  private clock: ClockState | null = null
+
+  /** The time of day comes from outside, as the engine has no timer: see {@link timeOut}. */
+  constructor(
+    private readonly shuffle: Shuffle = defaultShuffle,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   seatOf(playerId: string): Seat | null {
     if (this.seats.top === playerId) return 'top'
@@ -110,13 +138,15 @@ export class GameEngine {
 
   /**
    * Assign a seat by arrival order, or reclaim an existing seat (reconnection). Null if the
-   * room is full. The mode and the number of stones are settled by whoever arrives first and
+   * room is full. The settings of the match are settled by whoever arrives first and
    * never change after.
    */
-  join(playerId: string, mode: GameMode = 'classic', stoneCount?: StoneCount): Seat | null {
+  join(playerId: string, mode: GameMode = 'classic', stoneCount?: StoneCount, isTimed = false): Seat | null {
     const existing = this.seatOf(playerId)
     if (existing) {
       this.connected[existing] = true
+      // It stopped when both were away.
+      if (this.clock && this.clock.deadline === null) this.startClock()
       return existing
     }
 
@@ -126,6 +156,7 @@ export class GameEngine {
     if (this.occupiedSeats().length === 0) {
       this.mode = mode
       this.stones = createStones(stoneCount)
+      this.clock = isTimed ? newClock() : null
     }
     this.seats[free] = playerId
     this.connected[free] = true
@@ -138,6 +169,8 @@ export class GameEngine {
 
   setConnected(seat: Seat, value: boolean) {
     this.connected[seat] = value
+    // With nobody there to play, the match waits for them.
+    if (this.clock && !this.connected.top && !this.connected.bottom) this.clock.deadline = null
   }
 
   isConnected(seat: Seat): boolean {
@@ -169,10 +202,85 @@ export class GameEngine {
     this.stones = createStones(this.stones.length)
     this.turn = 'top'
     this.phase = 'playing'
+    if (this.clock) this.clock = newClock()
+    this.startClock()
   }
 
   winner(): '' | Seat {
+    if (this.clock?.forfeitedBy) return other(this.clock.forfeitedBy)
     return findWinner(this.stones)
+  }
+
+  /** When {@link timeOut} is due, as a time of day, or null if no clock is running. */
+  deadline(): number | null {
+    return this.phase === 'playing' ? (this.clock?.deadline ?? null) : null
+  }
+
+  /**
+   * To be called at the {@link deadline}. The game finishes the turn for the player, or ends the
+   * match if they let too many go by. Skipping the turn instead would be a favour: not having to
+   * play is often an advantage. False when it was not due yet.
+   */
+  timeOut(): boolean {
+    const deadline = this.deadline()
+    const { clock, turn: seat } = this
+    if (!clock || deadline === null || this.now() < deadline) return false
+
+    const missed = clock.missed[seat] + 1
+    if (missed >= MAX_MISSED_TURNS) {
+      clock.forfeitedBy = seat
+      this.phase = 'finished'
+    } else {
+      this.finishTurnFor(seat)
+    }
+    // After the turn, which counted as one the player finished.
+    clock.missed = { ...clock.missed, [seat]: missed }
+    clock.timedOut = seat
+    return true
+  }
+
+  /**
+   * A dull turn that does little harm to the plans of whoever was away: their weakest normal card,
+   * where they have the fewest. Anything smarter would make running out of time worth it.
+   */
+  private finishTurnFor(seat: Seat) {
+    const playerId = this.seats[seat]!
+    if ((this.special?.step ?? 'play') === 'play') {
+      const card = this.hands[seat].find(isNormal)
+      const open = this.stones.flatMap((stone, index) => (isOpenFor(stone, seat) ? [index] : []))
+      if (card && open.length > 0) {
+        const cardsOn = (index: number) => this.stones[index][seat].cards.length
+        const fewest = Math.min(...open.map(cardsOn))
+        this.placeCard(playerId, this.shuffle(open.filter((index) => cardsOn(index) === fewest))[0], card.id)
+      } else if (this.special) {
+        this.pass(playerId)
+      } else {
+        // Nowhere to play: the turn was only theirs because of the stones they can claim.
+        for (const index of findClaimableStones(this.stones, seat)) this.claimStone(playerId, index)
+      }
+    }
+    // Whatever a play, by them or by the game, still asks for.
+    while (this.phase === 'playing' && this.special && this.special.step !== 'play') {
+      const { step, pending } = this.special
+      if (step === 'hermesReturn') {
+        this.returnCards(playerId, this.hands[seat].slice(0, pending.returns).map(({ id }) => id))
+      } else {
+        this.drawCard(playerId, this.deck.length > 0 ? 'normal' : 'special')
+      }
+    }
+  }
+
+  /** Gives a whole turn to whoever is on it now. */
+  private startClock() {
+    if (!this.clock || this.phase !== 'playing') return
+    this.clock.deadline = this.now() + TURN_SECONDS[this.mode] * 1000 + LATENCY_GRACE_MS
+  }
+
+  /** A turn finished by choice: what was missed before it is forgiven. */
+  private forgive(seat: Seat) {
+    if (!this.clock) return
+    this.clock.missed = { ...this.clock.missed, [seat]: 0 }
+    this.clock.timedOut = null
   }
 
   placeCard(playerId: string, stoneIndex: number, cardId: string): ActionResult {
@@ -204,6 +312,8 @@ export class GameEngine {
     this.draw(seat, 'normal')
     this.turn = turnAfterPlacing(this.stones, seat)
     if (this.winner()) this.phase = 'finished'
+    this.forgive(seat)
+    this.startClock()
     return OK
   }
 
@@ -232,6 +342,8 @@ export class GameEngine {
       this.passWhileIdle()
     } else {
       this.turn = turnAfterClaiming(this.stones, seat)
+      // Claiming is only part of a turn, and gives no more time for the rest of it.
+      if (this.turn !== seat) this.startClock()
     }
     return OK
   }
@@ -389,6 +501,7 @@ export class GameEngine {
     if (!special || canPlaceFromHand(this.stones, this.hands[this.turn], this.turn)) return fail('cannot-pass')
 
     if (special.lastSpecial?.seat !== this.turn) special.lastSpecial = null
+    this.forgive(this.turn)
     this.passTurn(special)
     this.passWhileIdle()
     return OK
@@ -469,7 +582,9 @@ export class GameEngine {
     special.pending = { draws: 0, returns: 0 }
     special.undo = null
     this.liftVeil(special)
+    this.forgive(this.turn)
     this.turn = other(this.turn)
+    this.startClock()
     this.passWhileIdle()
   }
 
@@ -517,6 +632,7 @@ export class GameEngine {
     special.passedBy = this.turn
     this.liftVeil(special)
     this.turn = other(this.turn)
+    this.startClock()
   }
 
   /**
@@ -546,6 +662,7 @@ export class GameEngine {
       stones: this.stones,
       mode: this.mode,
       special: this.special && { ...this.special },
+      clock: this.clock && { ...this.clock },
     }
   }
 
@@ -560,7 +677,16 @@ export class GameEngine {
     this.stones = snapshot.stones.map((stone) => ({ ...stone, spells: stone.spells ?? [] }))
     this.mode = snapshot.mode ?? 'classic'
     this.special = snapshot.special ? { ...snapshot.special } : null
+    this.clock = snapshot.clock ? { ...snapshot.clock } : null
     this.connected = { top: false, bottom: false }
+  }
+
+  private clockView(): ClockView | null {
+    if (!this.clock) return null
+    const { deadline, missed, timedOut, forfeitedBy } = this.clock
+    const limit = TURN_SECONDS[this.mode]
+    const left = deadline === null ? limit * 1000 : deadline - LATENCY_GRACE_MS - this.now()
+    return { limit, remaining: Math.max(0, left), missed, timedOut, forfeitedBy }
   }
 
   /** Per-player, filtered projection. The opponent's hand and the decks are only counted. */
@@ -596,6 +722,7 @@ export class GameEngine {
         // Only whether: the state itself holds the hand of whoever played.
         canUndo: special.step === 'draw' && !!special.undo,
       },
+      clock: this.clockView(),
     }
   }
 }

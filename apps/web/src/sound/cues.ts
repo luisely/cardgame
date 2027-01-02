@@ -3,7 +3,7 @@ import { isDiamondKind, isSpellKind, type SpecialKind } from '@shared/specialCar
 import { RESULT_DELAY_MS } from '../view/components/MatchResult'
 import { settleDelay } from '../view/motion/settleDelay'
 
-export type Sound = 'deal' | 'place' | 'draw' | 'stone' | 'turn' | 'diamond' | 'spell' | 'god' | 'prize' | 'win' | 'lose'
+export type Sound = 'deal' | 'place' | 'draw' | 'stone' | 'turn' | 'diamond' | 'spell' | 'god' | 'prize' | 'win' | 'lose' | 'tick'
 
 /** A sound to play, `delay` seconds from now. */
 export type Cue = { sound: Sound; delay: number }
