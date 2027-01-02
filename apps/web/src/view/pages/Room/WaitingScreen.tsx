@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { StoneCount } from '@shared/createStones'
 import type { GameMode } from '@shared/mode'
-import { LENGTH_LABELS, MODE_LABELS } from '../../components/modeLabels'
+import { LENGTH_LABELS, MODE_LABELS, timeLabel } from '../../components/modeLabels'
 import { roomUrl } from '../../../mp/room'
 
-type WaitingScreenProps = { roomId: string; mode: GameMode; stoneCount: StoneCount }
+type WaitingScreenProps = { roomId: string; mode: GameMode; stoneCount: StoneCount; isTimed: boolean }
 
-export function WaitingScreen({ roomId, mode, stoneCount }: WaitingScreenProps) {
+export function WaitingScreen({ roomId, mode, stoneCount, isTimed }: WaitingScreenProps) {
   const [copied, setCopied] = useState(false)
   const link = roomUrl(roomId)
 
@@ -28,6 +28,8 @@ export function WaitingScreen({ roomId, mode, stoneCount }: WaitingScreenProps) 
           Modo: <b className="text-emerald-400">{MODE_LABELS[mode]}</b>
           <br />
           Partida: <b className="text-emerald-400">{LENGTH_LABELS[stoneCount]}</b>
+          <br />
+          Tempo: <b className="text-emerald-400">{timeLabel(mode, isTimed)}</b>
         </p>
         <p className="text-zinc-300">Compartilhe este link para o seu adversário entrar:</p>
         <div className="flex gap-2">

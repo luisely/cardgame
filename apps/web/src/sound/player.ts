@@ -272,6 +272,8 @@ const NOTE = {
 }
 
 const SOUNDS: Record<Sound, (audio: AudioContext, at: number) => void> = {
+  // A tap on glass: heard, but not an alarm.
+  tick: (audio, at) => playNote(audio, NOTE.B5, at, 0.1, 0.12),
   // In step with the cards leaving the deck, see HandCard.
   deal: (audio, at) => {
     for (let card = 0; card < 6; card++) playRecording(audio, 'draw', at + card * 0.075, 0.45)

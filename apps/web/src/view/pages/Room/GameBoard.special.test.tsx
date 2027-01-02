@@ -48,6 +48,7 @@ function setUp(hand: AnyCard[], state: Partial<SpecialView> = {}, overrides: Par
     stones: stonesInPlay(),
     winner: '',
     opponentConnected: true,
+    clock: null,
     special: {
       step: 'play',
       pending: { draws: 0, returns: 0 },

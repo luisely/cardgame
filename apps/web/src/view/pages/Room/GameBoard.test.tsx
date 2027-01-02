@@ -36,6 +36,7 @@ function makeView(overrides: Partial<PlayerView> = {}): PlayerView {
     stones: createStones(),
     winner: '',
     opponentConnected: true,
+    clock: null,
     special: null,
     ...overrides,
   }

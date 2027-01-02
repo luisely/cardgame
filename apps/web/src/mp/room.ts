@@ -2,9 +2,9 @@ import { isStoneCount, STONE_COUNT, type StoneCount } from '@shared/createStones
 import { isGameMode, type GameMode } from '@shared/mode'
 
 /** What whoever creates a match gets to choose. */
-export type MatchSettings = { mode: GameMode; stoneCount: StoneCount }
+export type MatchSettings = { mode: GameMode; stoneCount: StoneCount; isTimed: boolean }
 
-const DEFAULTS: MatchSettings = { mode: 'classic', stoneCount: STONE_COUNT }
+const DEFAULTS: MatchSettings = { mode: 'classic', stoneCount: STONE_COUNT, isTimed: true }
 
 /** Long, unguessable room id (no auth, so the link is the secret). */
 export function createRoomId(): string {
@@ -30,13 +30,15 @@ export function settingsFromUrl(): MatchSettings {
   return {
     mode: isGameMode(mode) ? mode : DEFAULTS.mode,
     stoneCount: isStoneCount(stoneCount) ? stoneCount : DEFAULTS.stoneCount,
+    isTimed: params.get('time') !== 'off',
   }
 }
 
 /** Only what differs from the usual match, to keep addresses short. */
-function goTo(url: URL, { mode, stoneCount }: MatchSettings): void {
+function goTo(url: URL, { mode, stoneCount, isTimed }: MatchSettings): void {
   if (mode !== DEFAULTS.mode) url.searchParams.set('mode', mode)
   if (stoneCount !== DEFAULTS.stoneCount) url.searchParams.set('stones', String(stoneCount))
+  if (!isTimed) url.searchParams.set('time', 'off')
   window.location.assign(url.toString())
 }
 
@@ -48,11 +50,12 @@ export function goToRoom(roomId: string, settings = DEFAULTS): void {
   goTo(new URL(roomUrl(roomId)), settings)
 }
 
-export function goToLocal(settings: MatchSettings): void {
+/** Never against the clock: the two players are side by side. */
+export function goToLocal(settings: Omit<MatchSettings, 'isTimed'>): void {
   const url = new URL(window.location.href)
   url.search = '?local=1'
   url.hash = ''
-  goTo(url, settings)
+  goTo(url, { ...settings, isTimed: true })
 }
 
 export function goHome(): void {

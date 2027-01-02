@@ -1,6 +1,7 @@
 import type { StoneCount } from '@shared/createStones'
 import type { ReactNode } from 'react'
-import type { GameErrorCode } from '@shared/protocol'
+import { MAX_MISSED_TURNS } from '@shared/mode'
+import type { GameErrorCode, PlayerView } from '@shared/protocol'
 import { ServerGameProvider, useGame } from '../../../mp/ServerGameContext'
 import { createRoomId, goToRoom, goHome } from '../../../mp/room'
 import { BoardMotion } from '../../motion/BoardMotion'
@@ -60,6 +61,14 @@ function RoomFull() {
   )
 }
 
+/** What became of the turn that ran out. Short enough for one line on a phone. */
+function timeOutNotice({ clock, mySeat, winner }: PlayerView): string | null {
+  // Nothing from a server that has no clock yet.
+  if (!clock?.timedOut || winner) return null
+  const count = `(${clock.missed[clock.timedOut]}/${MAX_MISSED_TURNS})`
+  return clock.timedOut === mySeat ? `Tempo esgotado: jogamos por você ${count}` : `O oponente ficou sem tempo ${count}`
+}
+
 function RoomScreen({ roomId }: { roomId: string }) {
   const { view, status, error, actions, rematch } = useGame()
 
@@ -69,7 +78,14 @@ function RoomScreen({ roomId }: { roomId: string }) {
   }
 
   if (view.phase === 'waiting') {
-    return <WaitingScreen roomId={roomId} mode={view.mode} stoneCount={view.stones.length as StoneCount} />
+    return (
+      <WaitingScreen
+        roomId={roomId}
+        mode={view.mode}
+        stoneCount={view.stones.length as StoneCount}
+        isTimed={!!view.clock}
+      />
+    )
   }
 
   const isOnline = status === 'open'
@@ -78,6 +94,7 @@ function RoomScreen({ roomId }: { roomId: string }) {
   if (!isOnline) notice = 'Conexão perdida. Reconectando…'
   else if (error) notice = ERROR_LABELS[error]
   else if (!view.opponentConnected) notice = 'Oponente desconectado'
+  else notice = timeOutNotice(view)
 
   return (
     <main className="relative h-dvh">

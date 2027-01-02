@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FaCircleQuestion, FaHand } from 'react-icons/fa6'
 import type { PlayerView } from '@shared/protocol'
+import type { Player } from '@shared/player'
 import { otherPlayer } from '@shared/claimStone'
 import { canAct, canPlaceCard } from '@shared/turn'
 import { findMatchPoints } from '@shared/winCondition'
@@ -8,6 +9,7 @@ import { CardsPlayer } from '../Board/components/CardsPlayer'
 import { StoneBoard } from '../../components/StoneBoard'
 import { TurnBar } from '../../components/TurnBar'
 import { useTurn, type GameActions } from '../../components/useTurn'
+import { TurnClock } from '../../components/TurnClock'
 import { TurnCorner } from '../../components/TurnCorner'
 import { useGameSounds } from '../../../sound/useGameSounds'
 import { MuteButton } from '../../components/MuteButton'
@@ -25,6 +27,10 @@ type Props = {
   actions: GameActions
   onRematch: () => void
 }
+
+/** How the match ended, which the stones alone do not tell when the time decided it. */
+const winReason = (view: PlayerView, winner: Player) =>
+  view.clock?.forfeitedBy ? 'Tempo esgotado' : winReasonText(view.stones, winner)
 
 /** Grace period before offering a rematch, so the result can land first. */
 const REMATCH_DELAY_MS = 5000
@@ -65,7 +71,7 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
     return turn.isMyTurn ? 'SUA VEZ' : 'VEZ DO OPONENTE'
   }
   const fallback = () => {
-    if (view.winner) return winReasonText(view.stones, view.winner)
+    if (view.winner) return winReason(view, view.winner)
     return turn.isMyTurn ? 'Escolha uma carta' : 'Aguarde a jogada'
   }
 
@@ -115,13 +121,16 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
               </button>
             )}
           </span>
-          <Scoreboard
-            stones={view.stones}
-            mode={view.mode}
-            up={opp}
-            down={me}
-            names={me === 'top' ? { top: 'você', bottom: 'o oponente' } : { top: 'o oponente', bottom: 'você' }}
-          />
+          <div className="flex flex-col items-center justify-center gap-1 tall:gap-2 roomy:gap-1.5">
+            <Scoreboard
+              stones={view.stones}
+              mode={view.mode}
+              up={opp}
+              down={me}
+              names={me === 'top' ? { top: 'você', bottom: 'o oponente' } : { top: 'o oponente', bottom: 'você' }}
+            />
+            {view.clock && !view.winner && <TurnClock clock={view.clock} isMyTurn={turn.isMyTurn} />}
+          </div>
 
           <div className="flex-1 flex h-full justify-end">
             <TurnCorner
@@ -180,7 +189,7 @@ export function GameBoard({ view, isOnline, actions, onRematch }: Props) {
       <RulesModal open={isRulesOpen} onClose={() => setIsRulesOpen(false)} stoneCount={view.stones.length} />
       <MatchResult
         message={view.winner ? (iWon ? 'VOCÊ VENCEU' : 'VOCÊ PERDEU') : ''}
-        reason={view.winner ? winReasonText(view.stones, view.winner) : ''}
+        reason={view.winner ? winReason(view, view.winner) : ''}
         tone={iWon ? 'emerald' : 'defeat'}
       />
     </div>

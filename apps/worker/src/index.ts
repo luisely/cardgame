@@ -82,8 +82,14 @@ export class GameRoom extends Server<Env> {
   }
 
   async onAlarm() {
-    if ([...this.getConnections()].length > 0) {
-      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS)
+    if (this.engine.timeOut()) {
+      this.persist()
+      this.broadcastState()
+      return
+    }
+    // Woken up too early for the turn, or only to renew a room still in use.
+    if (this.engine.deadline() !== null || [...this.getConnections()].length > 0) {
+      this.persist()
       return
     }
     await this.ctx.storage.deleteAll()
@@ -101,13 +107,15 @@ export class GameRoom extends Server<Env> {
     )
     if (!seatStillHeld) {
       this.engine.setConnected(state.seat, false)
+      // The clock stops when both are away.
+      this.persist()
       this.broadcastState()
     }
   }
 
   private handleJoin(connection: Connection, msg: Extract<ClientMessage, { type: 'join' }>) {
-    const { playerId, mode, stoneCount } = msg
-    const seat = this.engine.join(playerId, mode, stoneCount)
+    const { playerId, mode, stoneCount, isTimed } = msg
+    const seat = this.engine.join(playerId, mode, stoneCount, isTimed)
     if (!seat) {
       this.send(connection, { type: 'error', code: 'room-full' })
       return
@@ -129,13 +137,14 @@ export class GameRoom extends Server<Env> {
   }
 
   /**
-   * Saves the match and renews the room's expiry. Not awaited on purpose: the runtime
+   * Saves the match and renews the room's expiry. There is a single alarm per room, so it also
+   * serves the clock of the turn, which always comes first. Not awaited on purpose: the runtime
    * holds outgoing messages until pending writes are durable, so players never see a
    * state that could still be lost.
    */
   private persist() {
     void this.ctx.storage.put(SNAPSHOT_KEY, this.engine.snapshot())
-    void this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS)
+    void this.ctx.storage.setAlarm(this.engine.deadline() ?? Date.now() + ROOM_TTL_MS)
   }
 
   /** Send each connected player its own filtered view (opponent hand/deck stay hidden). */
