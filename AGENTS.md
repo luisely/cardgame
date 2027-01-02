@@ -116,6 +116,7 @@ Fases: `waiting` → `playing` → `finished` → (revanche) `playing`.
 - Na vez de cada um, "Em risco" marca as pedras que o adversário já pode reivindicar (`threatened`, em `useTurn`). Usa só cartas viradas para cima, então não revela nada.
 - `TurnClock` fica sob o placar e só mostra o tempo; quem age é o servidor. Precisa tolerar `clock` ausente, de um servidor antigo.
 - O site pode ser instalado (`public/manifest.webmanifest`, ícones em `public/icons/`) e abre em tela cheia. Não há service worker, de propósito: um site guardado no aparelho poderia ficar incompatível com o servidor. No iPhone, o app instalado e o Safari não dividem o `localStorage`, então são jogadores diferentes.
+- As tags para buscadores e para o link compartilhado ficam em `index.html`, com o endereço do site escrito à mão (também em `robots.txt` e `sitemap.xml`): mudou o domínio, troque nos três. Em salas (`?room=`), a página sai da busca e perde o `canonical`, porque o menu de compartilhar do celular o usaria no lugar do convite.
 - `MatchResult` cobre a tela no fim da partida, some sozinho ou no primeiro toque e nunca bloqueia cliques (`pointer-events-none`).
 - Os sons saem da diferença entre duas `PlayerView` (`cuesBetween`, em `cues.ts`), não dos toques: assim a jogada do oponente também soa. Os atrasos acompanham as animações; mudou uma, reveja o outro. O navegador bloqueia o áudio até o primeiro toque, e o que não pôde tocar é descartado. Gravações CC0 do Kenney em `sound/files/`.
 - O botão "Nova partida" aparece 5s após o fim e exige os dois conectados.
