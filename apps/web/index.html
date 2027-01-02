@@ -3,11 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Card Game</title>
+    <title>Card Game: jogo de cartas online para 2 jogadores</title>
     <meta
       name="description"
-      content="Jogo de cartas online para 2 jogadores. Crie uma sala, envie o link e conquiste 4 pedras ou 3 vizinhas para vencer."
+      content="Jogo de cartas online e grátis para 2 jogadores, sem cadastro. Crie uma sala, envie o link a um amigo e dispute pedras com trincas e sequências, no celular ou no computador."
     />
+    <link rel="canonical" href="https://cardgame-jet.vercel.app/" />
+    <script>
+      // A room is private: kept out of search engines. And without the canonical address, which
+      // is what phones share from their menu, in place of the invite.
+      if (new URLSearchParams(location.search).has('room')) {
+        document.querySelector('link[rel="canonical"]').remove()
+        document.head.insertAdjacentHTML('beforeend', '<meta name="robots" content="noindex" />')
+      }
+    </script>
+
+    <!-- How the link looks when sent in a chat. There is no og:url on purpose: some apps would open it
+         in place of the invite to a room. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Card Game" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="Card Game: jogo de cartas online para 2 jogadores" />
+    <meta property="og:description" content="Grátis e sem cadastro. Abra o link e jogue, no celular ou no computador." />
+    <meta property="og:image" content="https://cardgame-jet.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Cartas 3, 4 e 5 vermelhas em leque sobre o nome Card Game" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Card Game",
+            "url": "https://cardgame-jet.vercel.app/",
+            "inLanguage": "pt-BR"
+          },
+          {
+            "@type": ["VideoGame", "WebApplication"],
+            "name": "Card Game",
+            "url": "https://cardgame-jet.vercel.app/",
+            "image": "https://cardgame-jet.vercel.app/og.jpg",
+            "description": "Jogo de cartas online para 2 jogadores, com salas por link e modo local.",
+            "inLanguage": "pt-BR",
+            "genre": "Jogo de cartas",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "gamePlatform": "Web",
+            "playMode": "MultiPlayer",
+            "numberOfPlayers": { "@type": "QuantitativeValue", "value": 2 },
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" }
+          }
+        ]
+      }
+    </script>
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Lets phones install the game and open it full screen. There is no service worker on purpose: a
          site kept on the device could outlive the server it talks to. -->
@@ -21,6 +73,11 @@
   </head>
   <body class="bg-zinc-800 h-[100dvh]">
     <div id="root" class="h-full"></div>
+    <noscript>
+      <p style="color: white; padding: 2rem">
+        Card Game é um jogo de cartas online para 2 jogadores. Ative o JavaScript do navegador para jogar.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
